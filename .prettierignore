@@ -5,3 +5,16 @@
 # "There was a YAML error preventing Azure Pipelines from determining if the
 # pipeline should run". Keep this file out of formatting runs and edit it by hand.
 azure-pipelines.yml
+
+# Dockerfiles are a line-oriented format where a newline is the instruction
+# separator. A prose-style printer does not know that: given two adjacent
+# instructions it treats them as one paragraph and joins them, so
+#   FROM node:20.19.5-alpine3.21 AS build
+#   WORKDIR /app
+# becomes the single line
+#   FROM node:20.19.5-alpine3.21 AS build WORKDIR /app
+# which Docker rejects with "FROM requires either one or three arguments". A
+# `COPY a b` followed by `RUN c` fuses into `COPY a b RUN c`, and the build fails
+# with "unknown instruction: <path>". Keep these out of formatting runs.
+examples/*/Dockerfile_Prod
+**/Dockerfile_Prod

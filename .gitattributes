@@ -1,0 +1,41 @@
+# Line endings and how git treats each file type.
+#
+# Without this, `core.autocrlf=true` (the default on Windows) rewrites these
+# files to CRLF on checkout and back to LF on commit. For the Dockerfiles that
+# is a real hazard: they are generated and edited by tooling, and the whole file
+# becomes a spurious diff every time it is touched on a different platform.
+# Pinning them to LF keeps the file byte-identical on every machine.
+
+# Shell scripts must be LF. A CRLF shebang makes the kernel look for an
+# interpreter literally named "/bin/sh\r", and the container fails to start
+# with "no such file or directory".
+docker-entrypoint.sh text eol=lf
+*.sh text eol=lf
+
+# Dockerfiles are line-oriented: a newline separates instructions. Force LF so
+# a Windows checkout cannot introduce CRLF and break parsing.
+Dockerfile* text eol=lf
+**/Dockerfile* text eol=lf
+
+# Shell-style configs read by nginx and friends inside Linux containers.
+*.conf text eol=lf
+
+# The pipeline file is parsed by Azure DevOps' own YAML engine.
+*.yml text eol=lf
+*.yaml text eol=lf
+
+# Windows helpers. CRLF keeps a double-clicked .ps1 running rather than
+# handing the `.\r` to PowerShell as part of the command.
+*.ps1 text eol=crlf
+
+# Binary assets — never touch.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary
+*.zip binary
