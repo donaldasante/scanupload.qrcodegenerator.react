@@ -1,3 +1,13 @@
+# SUPERSEDED — this file is no longer applied.
+#
+# Docker reads the .dockerignore at the root of the build context, and the demo
+# images are now built with the REPOSITORY ROOT as the context (the demo imports
+# the private @scanupload/demo-seo workspace package, which a per-demo context
+# could not see). The rules that apply are in the root .dockerignore.
+#
+# Kept so that a direct `docker build` from this folder still excludes the right
+# things, and as documentation of what the per-demo context used to exclude.
+
 # Keep local configuration out of the Docker build context. Production values
 # are supplied through the VITE_* Docker build arguments.
 .env

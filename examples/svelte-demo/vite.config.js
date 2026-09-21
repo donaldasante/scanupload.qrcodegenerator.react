@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import mkcert from "vite-plugin-mkcert";
+import { demoSeo } from "@scanupload/demo-seo/vite";
 
 /** Path the demo's Uppy instance uploads to. Overridable via VITE_UPLOAD_ENDPOINT. */
 const MOCK_UPLOAD_PATH = "/demo-upload";
@@ -53,7 +54,7 @@ function mockUploadEndpoint() {
 // to the hub and the hub's CORS allowlist controls access.
 export default defineConfig(() => {
     return {
-        plugins: [svelte(), mkcert(), mockUploadEndpoint()],
+        plugins: [svelte(), demoSeo({ slug: "svelte-demo" }), mkcert(), mockUploadEndpoint()],
         server: {
             // One port per demo: 5173 is react-demo, 5174 vanilla-js,
             // 5175 angular-demo, 5177 vue-demo.

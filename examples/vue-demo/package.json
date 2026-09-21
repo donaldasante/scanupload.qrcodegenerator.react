@@ -21,6 +21,7 @@
     "vue": "^3.5.13"
   },
   "devDependencies": {
+    "@scanupload/demo-seo": "^0.2.3",
     "@vitejs/plugin-vue": "^6.0.0",
     "typescript": "^5.9.3",
     "vite": "^7.1.11",

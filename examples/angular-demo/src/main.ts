@@ -7,6 +7,7 @@ import 'zone.js';
 // fails with "JIT compiler unavailable".
 import '@angular/compiler';
 import { bootstrapApplication } from '@angular/platform-browser';
+import { removeSeoContent } from '@scanupload/demo-seo';
 
 // The Uppy Dashboard ships its own stylesheet. Without it the Dashboard renders
 // as unstyled HTML — a native "browse files" button, a stray "Powered by Uppy"
@@ -24,4 +25,11 @@ if (import.meta.env.PROD) {
     console.log = () => {};
 }
 
-bootstrapApplication(AppComponent).catch((err) => console.error(err));
+bootstrapApplication(AppComponent)
+    .then(() => {
+        // The static SEO block was baked into index.html for crawlers. Angular
+        // has now bootstrapped over it, so drop it rather than leaving a
+        // duplicate page underneath.
+        removeSeoContent();
+    })
+    .catch((err) => console.error(err));

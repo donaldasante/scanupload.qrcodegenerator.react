@@ -3,6 +3,7 @@ import Dashboard from '@uppy/dashboard';
 import XHRUpload from '@uppy/xhr-upload';
 import ScanUploadPlugin from '@scanupload/qr-code-generator-uppy';
 import { QrCodeGeneratorElement, type QrCodeGeneratorElementSetOptions } from '@scanupload/qr-code-generator-vanilla';
+import { removeSeoContent } from '@scanupload/demo-seo';
 
 // The Uppy Dashboard ships its own stylesheet. Without it the Dashboard renders
 // as unstyled HTML — a native "browse files" button, a stray "Powered by Uppy"
@@ -105,7 +106,12 @@ const widget = new QrCodeGeneratorElement({
     showFilePreviews: false
 });
 
-void widget.start();
+void widget.start().then(() => {
+    // The static SEO block was baked into index.html for crawlers. The widget
+    // has now rendered, so drop it rather than leaving a duplicate page
+    // underneath.
+    removeSeoContent();
+});
 
 // ── Panel sizing ────────────────────────────────────────────────────────────
 //

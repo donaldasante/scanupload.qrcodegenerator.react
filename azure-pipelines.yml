@@ -51,7 +51,7 @@ stages:
           - script: npm run build
             displayName:
               "Build all packages (core → react → vanilla → vue → angular →
-              svelte → uppy)"
+              svelte → uppy → demo-seo)"
 
           - script: |
               set -e
@@ -222,13 +222,17 @@ stages:
               containerRegistry: $(dockerRegistryServiceConnection)
               repository: "asanteit/scanupload/scanupload-angular-client-example"
               dockerfile: "$(Build.SourcesDirectory)/examples/angular-demo/Dockerfile_Prod"
-              buildContext: "$(Build.SourcesDirectory)/examples/angular-demo"
+              # The repository root, not the demo folder: the demo imports the
+              # private @scanupload/demo-seo workspace package, which is not on
+              # npm, so the build context has to include it.
+              buildContext: "$(Build.SourcesDirectory)"
               tags: |
                 $(dockerImageTag)
                 $(qaTag)
               arguments:
                 --build-arg VITE_CLIENT_ID=$(VITE_CLIENT_ID) --build-arg
-                VITE_SESSION_URL=$(VITE_SESSION_URL)
+                VITE_SESSION_URL=$(VITE_SESSION_URL) --build-arg
+                VITE_PUBLIC_ORIGIN=https://angular-example.scanupload.net
             env:
               VITE_CLIENT_ID: $(VITE_CLIENT_ID)
               VITE_SESSION_URL: $(VITE_SESSION_URL)
@@ -240,13 +244,15 @@ stages:
               containerRegistry: $(dockerRegistryServiceConnection)
               repository: "asanteit/scanupload/scanupload-svelte-client-example"
               dockerfile: "$(Build.SourcesDirectory)/examples/svelte-demo/Dockerfile_Prod"
-              buildContext: "$(Build.SourcesDirectory)/examples/svelte-demo"
+              # Repository root — see the Angular task above.
+              buildContext: "$(Build.SourcesDirectory)"
               tags: |
                 $(dockerImageTag)
                 $(qaTag)
               arguments:
                 --build-arg VITE_CLIENT_ID=$(VITE_CLIENT_ID) --build-arg
-                VITE_SESSION_URL=$(VITE_SESSION_URL)
+                VITE_SESSION_URL=$(VITE_SESSION_URL) --build-arg
+                VITE_PUBLIC_ORIGIN=https://svelte-example.scanupload.net
             env:
               VITE_CLIENT_ID: $(VITE_CLIENT_ID)
               VITE_SESSION_URL: $(VITE_SESSION_URL)
@@ -257,13 +263,15 @@ stages:
               containerRegistry: $(dockerRegistryServiceConnection)
               repository: "asanteit/scanupload/scanupload-vue-client-example"
               dockerfile: "$(Build.SourcesDirectory)/examples/vue-demo/Dockerfile_Prod"
-              buildContext: "$(Build.SourcesDirectory)/examples/vue-demo"
+              # Repository root — see the Angular task above.
+              buildContext: "$(Build.SourcesDirectory)"
               tags: |
                 $(dockerImageTag)
                 $(qaTag)
               arguments:
                 --build-arg VITE_CLIENT_ID=$(VITE_CLIENT_ID) --build-arg
-                VITE_SESSION_URL=$(VITE_SESSION_URL)
+                VITE_SESSION_URL=$(VITE_SESSION_URL) --build-arg
+                VITE_PUBLIC_ORIGIN=https://vue-example.scanupload.net
             env:
               VITE_CLIENT_ID: $(VITE_CLIENT_ID)
               VITE_SESSION_URL: $(VITE_SESSION_URL)
@@ -275,13 +283,15 @@ stages:
               containerRegistry: $(dockerRegistryServiceConnection)
               repository: "asanteit/scanupload/scanupload-react-client-example"
               dockerfile: "$(Build.SourcesDirectory)/examples/react-demo/Dockerfile_Prod"
-              buildContext: "$(Build.SourcesDirectory)/examples/react-demo"
+              # Repository root — see the Angular task above.
+              buildContext: "$(Build.SourcesDirectory)"
               tags: |
                 $(dockerImageTag)
                 $(qaTag)
               arguments:
                 --build-arg VITE_CLIENT_ID=$(VITE_CLIENT_ID) --build-arg
-                VITE_SESSION_URL=$(VITE_SESSION_URL)
+                VITE_SESSION_URL=$(VITE_SESSION_URL) --build-arg
+                VITE_PUBLIC_ORIGIN=https://react-example.scanupload.net
             env:
               VITE_CLIENT_ID: $(VITE_CLIENT_ID)
               VITE_SESSION_URL: $(VITE_SESSION_URL)
@@ -293,13 +303,15 @@ stages:
               containerRegistry: $(dockerRegistryServiceConnection)
               repository: "asanteit/scanupload/scanupload-vanilla-client-example"
               dockerfile: "$(Build.SourcesDirectory)/examples/vanilla-js/Dockerfile_Prod"
-              buildContext: "$(Build.SourcesDirectory)/examples/vanilla-js"
+              # Repository root — see the Angular task above.
+              buildContext: "$(Build.SourcesDirectory)"
               tags: |
                 $(dockerImageTag)
                 $(qaTag)
               arguments:
                 --build-arg VITE_CLIENT_ID=$(VITE_CLIENT_ID) --build-arg
-                VITE_SESSION_URL=$(VITE_SESSION_URL)
+                VITE_SESSION_URL=$(VITE_SESSION_URL) --build-arg
+                VITE_PUBLIC_ORIGIN=https://vanilla-example.scanupload.net
             env:
               VITE_CLIENT_ID: $(VITE_CLIENT_ID)
               VITE_SESSION_URL: $(VITE_SESSION_URL)

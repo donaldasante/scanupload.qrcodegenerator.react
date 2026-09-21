@@ -7,8 +7,9 @@
     "examples/*"
   ],
   "scripts": {
-    "build": "npm run build --workspace=packages/core && npm run build --workspace=packages/react && npm run build --workspace=packages/vanilla && npm run build --workspace=packages/vue && npm run build --workspace=packages/angular && npm run build --workspace=packages/svelte && npm run build --workspace=packages/uppy",
+    "build": "npm run build --workspace=packages/core && npm run build --workspace=packages/react && npm run build --workspace=packages/vanilla && npm run build --workspace=packages/vue && npm run build --workspace=packages/angular && npm run build --workspace=packages/svelte && npm run build --workspace=packages/uppy && npm run build --workspace=packages/demo-seo",
     "build:core": "npm run build --workspace=packages/core",
+    "build:demo-seo": "npm run build --workspace=packages/demo-seo",
     "build:react": "npm run build:core && npm run build --workspace=packages/react",
     "build:vanilla": "npm run build:core && npm run build --workspace=packages/vanilla",
     "build:vue": "npm run build:core && npm run build --workspace=packages/vue",

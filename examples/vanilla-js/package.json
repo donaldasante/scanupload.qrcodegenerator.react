@@ -17,6 +17,7 @@
     "@uppy/xhr-upload": "^6.0.0"
   },
   "devDependencies": {
+    "@scanupload/demo-seo": "^0.2.3",
     "typescript": "^5.9.3",
     "vite": "^7.1.11",
     "vite-plugin-mkcert": "^1.17.8"

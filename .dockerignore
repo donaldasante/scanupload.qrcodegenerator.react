@@ -1,0 +1,32 @@
+# Docker build context for the demo images is the REPOSITORY ROOT, not the
+# individual demo folder.
+#
+# The demos import `@scanupload/demo-seo/vite`, a private workspace package that
+# is deliberately not published to npm. A per-demo context could not see it, so
+# the Dockerfiles now build from the root and reach both the demo and the
+# package it needs. That makes this file, not the per-demo .dockerignore files,
+# the one Docker actually applies.
+#
+# Keep the context small and keep local secrets out of the image.
+
+# Installed dependencies — reinstalled inside the image.
+**/node_modules
+
+# Build output — the demos and demo-seo are both built inside the image.
+**/dist
+**/.next
+**/tsconfig.tsbuildinfo
+**/*.tsbuildinfo
+
+# Local configuration. Production values arrive through Docker build args.
+**/.env
+**/.env.local
+**/.env.*.local
+
+# Repository metadata and documentation, none of which the build reads.
+**/.git
+**/.github
+**/*.md
+**/.vscode
+**/.idea
+**/coverage

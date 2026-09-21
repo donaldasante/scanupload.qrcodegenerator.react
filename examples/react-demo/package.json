@@ -19,6 +19,7 @@
     "react-dom": ">=19"
   },
   "devDependencies": {
+    "@scanupload/demo-seo": "^0.2.3",
     "@tailwindcss/vite": "^4.1.14",
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",

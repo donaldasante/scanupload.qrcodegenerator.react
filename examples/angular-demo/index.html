@@ -4,10 +4,24 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      The demo-seo plugin replaces the marker below with the real title,
+      description, canonical, Open Graph tags and JSON-LD at build time. The
+      title element is a fallback for `npm run dev` if the plugin is ever
+      removed from vite.config.js.
+    -->
+    <!--seo-head-->
     <title>ScanUpload QR Code Generator — Angular Demo</title>
   </head>
   <body>
     <app-root></app-root>
+    <!--
+      Static content for crawlers, injected at build time and removed by the
+      client once Angular has bootstrapped. It sits after the app root on
+      purpose: the root element carries `min-height: 100vh`, so placing it
+      first would push the live widget below the fold.
+    -->
+    <!--seo-body-->
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

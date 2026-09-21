@@ -2,6 +2,7 @@ import { defineConfig } from "vite";
 import angular from "@analogjs/vite-plugin-angular";
 import mkcert from "vite-plugin-mkcert";
 import { resolve } from "path";
+import { demoSeo } from "@scanupload/demo-seo/vite";
 
 /** Path the demo's Uppy instance uploads to. Overridable via VITE_UPLOAD_ENDPOINT. */
 const MOCK_UPLOAD_PATH = "/demo-upload";
@@ -69,6 +70,7 @@ export default defineConfig(() => {
                  */
                 jit: true,
             }),
+            demoSeo({ slug: "angular-demo" }),
             mkcert(),
             mockUploadEndpoint(),
         ],

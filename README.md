@@ -23,6 +23,14 @@ packages for React, Vue, Angular, Svelte, and Vanilla JS/TS.
 
 See each package's README for full details and a quick-start snippet.
 
+### Private workspace packages
+
+Not published to npm — build tooling for this repository only.
+
+| Package                             | What it provides                                                                        |
+| ----------------------------------- | --------------------------------------------------------------------------------------- |
+| [`@scanupload/demo-seo`](packages/demo-seo) | Build-time SEO content, head tags, `robots.txt` and `sitemap.xml` for the five demos |
+
 ## Quick start (React)
 
 ```bash
@@ -280,6 +288,51 @@ In DevTools, check the Console for CSP and mixed-content errors, then check
 Network for the session request and the SignalR `negotiate` request. The
 response headers and the request's `Origin` value identify the policy or CORS
 layer that must be updated.
+
+### Building the demo images
+
+The demo images are built with the **repository root** as the Docker build
+context, not the individual demo folder:
+
+```bash
+docker build -f examples/react-demo/Dockerfile_Prod -t scanupload-react-demo .
+```
+
+The context is the root because each demo imports
+[`@scanupload/demo-seo`](packages/demo-seo) — a private workspace package that is
+deliberately not published to npm. A per-demo context could not see it.
+
+Three build arguments are passed in CI:
+
+| Build arg            | Purpose                                                                     |
+| -------------------- | --------------------------------------------------------------------------- |
+| `VITE_CLIENT_ID`     | Tenant id, inlined into the bundle                                          |
+| `VITE_SESSION_URL`   | Hub endpoint, inlined into the bundle                                       |
+| `VITE_PUBLIC_ORIGIN` | Public origin, used for the canonical link, `sitemap.xml` and `robots.txt`  |
+
+`VITE_PUBLIC_ORIGIN` must match the deployed host exactly. It has no runtime
+effect — it is read at build time by the SEO plugin.
+
+The demo's own `package-lock.json` and the root one are both deliberately absent
+from the image build: the root lockfile records every `@scanupload/*` package as
+a link into the local workspace, and the image contains only the demo and
+`demo-seo`, so those links would dangle. Without a lockfile, npm resolves the
+widget packages from the registry and `demo-seo` from the workspace.
+
+### Search visibility
+
+The demos are indexed deliberately. Each one bakes a real `<h1>`, prose, code
+samples and JSON-LD into `index.html` at build time, and emits its own
+`robots.txt` and `sitemap.xml`. See [`packages/demo-seo`](packages/demo-seo) for
+the design and the reasoning.
+
+Two things to know if you change the nginx config:
+
+- `try_files` must stay `$uri $uri/ =404`. A `/index.html` fallback would make
+  every unknown path — `/robots.txt` and `/sitemap.xml` included — answer
+  `200 text/html` with the app shell, which is what caused the demos to be
+  reported as crawled-but-not-indexed.
+- The demos have no client-side routes, so a catch-all is never needed.
 
 ## Development
 

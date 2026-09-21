@@ -1,4 +1,5 @@
 import { createApp } from 'vue';
+import { removeSeoContent } from '@scanupload/demo-seo';
 
 if (import.meta.env.PROD) {
     console.log = () => {};
@@ -16,3 +17,7 @@ import './override.css';
 import App from './App.vue';
 
 createApp(App).mount('#app');
+
+// The static SEO block was baked into index.html for crawlers. Vue has now
+// mounted over it, so drop it rather than leaving a duplicate page underneath.
+removeSeoContent();

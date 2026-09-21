@@ -6,6 +6,7 @@ import XHRUpload from "@uppy/xhr-upload";
 import ScanUploadPlugin from "@scanupload/qr-code-generator-uppy";
 import { QrCodeGenerator } from "@scanupload/qr-code-generator-react";
 import type { QrCodeGeneratorCore } from "@scanupload/qr-code-generator-core";
+import { removeSeoContent } from "@scanupload/demo-seo";
 
 // The Uppy Dashboard ships its own stylesheet. Without it the Dashboard renders
 // as unstyled HTML — a native "browse files" button, a stray "Powered by Uppy"
@@ -434,3 +435,7 @@ createRoot(document.getElementById("root")!).render(
     <App />
   </StrictMode>,
 );
+
+// The static SEO block was baked into index.html for crawlers. React has now
+// rendered over it, so drop it rather than leaving a duplicate page underneath.
+removeSeoContent();

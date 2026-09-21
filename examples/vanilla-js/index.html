@@ -4,6 +4,13 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      The demo-seo plugin replaces the marker below with the real title,
+      description, canonical, Open Graph tags and JSON-LD at build time. The
+      title element is a fallback for `npm run dev` if the plugin is ever
+      removed from vite.config.js.
+    -->
+    <!--seo-head-->
     <title>ScanUpload QR Code Generator — Vanilla JS Demo</title>
   </head>
   <body>
@@ -132,6 +139,14 @@
         <a href="https://app.scanupload.net/" class="text-blue-600 hover:text-blue-800 underline">Back to ScanUpload</a>
       </p>
     </div>
+
+    <!--
+      Static content for crawlers, injected at build time and removed by the
+      client once the demo has started. It sits after the demo container on
+      purpose: `#app` is `min-height: 100vh`, so placing it first would push
+      the live widget below the fold.
+    -->
+    <!--seo-body-->
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
