@@ -99,7 +99,8 @@ function App() {
    * widget's preview list (and the two controls above it) instead.
    */
   const [showFilePreviews, setShowFilePreviews] = useState(false);
-  const [filePreviewMode, setFilePreviewMode] = useState<FilePreviewMode>("list");
+  const [filePreviewMode, setFilePreviewMode] =
+    useState<FilePreviewMode>("list");
   const [headerText, setHeaderText] = useState("Scan to upload");
   const [qrCodeSize, setQrCodeSize] = useState<QrCodeSize>("large");
 
@@ -203,7 +204,8 @@ function App() {
     // Re-point the observer rather than leaving it watching a detached node, in
     // case the widget ever swaps the square for a new element.
     if (square !== observedSquare.current) {
-      if (observedSquare.current) scanObserver.current?.unobserve(observedSquare.current);
+      if (observedSquare.current)
+        scanObserver.current?.unobserve(observedSquare.current);
       scanObserver.current?.observe(square);
       observedSquare.current = square;
     }
@@ -250,7 +252,10 @@ function App() {
                 onChange={() => setShowQrCodeLogo(!showQrCodeLogo)}
                 className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-600 mr-2"
               />
-              <label htmlFor="checkQrCodeLogo" className="text-sm font-medium text-gray-700 select-none cursor-pointer w-40 text-left">
+              <label
+                htmlFor="checkQrCodeLogo"
+                className="text-sm font-medium text-gray-700 select-none cursor-pointer w-40 text-left"
+              >
                 Show Logo
               </label>
             </div>
@@ -263,7 +268,10 @@ function App() {
                 onChange={() => setClickQrcodeReload(!clickQrcodeReload)}
                 className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-600 mr-2"
               />
-              <label htmlFor="checkClickReload" className="text-sm font-medium text-gray-700 select-none cursor-pointer w-40 text-left">
+              <label
+                htmlFor="checkClickReload"
+                className="text-sm font-medium text-gray-700 select-none cursor-pointer w-40 text-left"
+              >
                 Click QR code to reload
               </label>
             </div>
@@ -276,7 +284,10 @@ function App() {
                 onChange={() => setShowHeader(!showHeader)}
                 className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-600 mr-2"
               />
-              <label htmlFor="checkHeader" className="text-sm font-medium text-gray-700 select-none cursor-pointer w-40 text-left">
+              <label
+                htmlFor="checkHeader"
+                className="text-sm font-medium text-gray-700 select-none cursor-pointer w-40 text-left"
+              >
                 Show header
               </label>
             </div>
@@ -289,7 +300,10 @@ function App() {
                 onChange={() => setShowDownloadButton(!showDownloadButton)}
                 className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-600 mr-2"
               />
-              <label htmlFor="checkDownloadButton" className="text-sm font-medium text-gray-700 select-none cursor-pointer w-40 text-left">
+              <label
+                htmlFor="checkDownloadButton"
+                className="text-sm font-medium text-gray-700 select-none cursor-pointer w-40 text-left"
+              >
                 Show download button
               </label>
             </div>
@@ -302,13 +316,19 @@ function App() {
                 onChange={() => setShowFilePreviews(!showFilePreviews)}
                 className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-600 mr-2"
               />
-              <label htmlFor="checkFilePreviews" className="text-sm font-medium text-gray-700 select-none cursor-pointer w-40 text-left">
+              <label
+                htmlFor="checkFilePreviews"
+                className="text-sm font-medium text-gray-700 select-none cursor-pointer w-40 text-left"
+              >
                 Show file previews
               </label>
             </div>
 
             <div className="flex items-center mt-2">
-              <label htmlFor="headerText" className="text-sm font-medium text-gray-700 select-none cursor-pointer w-25 text-left">
+              <label
+                htmlFor="headerText"
+                className="text-sm font-medium text-gray-700 select-none cursor-pointer w-25 text-left"
+              >
                 Header text
               </label>
               <input
@@ -362,7 +382,10 @@ function App() {
                     the top of the label, even when the label text wraps to two
                     lines like "X-Large". */}
                 {sizeOptions.map((size) => (
-                  <label key={size.value} className="flex items-start cursor-pointer group">
+                  <label
+                    key={size.value}
+                    className="flex items-start cursor-pointer group"
+                  >
                     <input
                       type="radio"
                       name="qr-code-size"
@@ -422,7 +445,10 @@ function App() {
       </section>
 
       <p className="demo-back-link">
-        <a href="https://app.scanupload.net/" className="text-blue-600 hover:text-blue-800 underline">
+        <a
+          href="https://app.scanupload.net/"
+          className="text-blue-600 hover:text-blue-800 underline"
+        >
           Back to ScanUpload
         </a>
       </p>

@@ -27,8 +27,8 @@ See each package's README for full details and a quick-start snippet.
 
 Not published to npm — build tooling for this repository only.
 
-| Package                             | What it provides                                                                        |
-| ----------------------------------- | --------------------------------------------------------------------------------------- |
+| Package                                     | What it provides                                                                     |
+| ------------------------------------------- | ------------------------------------------------------------------------------------ |
 | [`@scanupload/demo-seo`](packages/demo-seo) | Build-time SEO content, head tags, `robots.txt` and `sitemap.xml` for the five demos |
 
 ## Quick start (React)
@@ -299,16 +299,16 @@ docker build -f examples/react-demo/Dockerfile_Prod -t scanupload-react-demo .
 ```
 
 The context is the root because each demo imports
-[`@scanupload/demo-seo`](packages/demo-seo) — a private workspace package that is
-deliberately not published to npm. A per-demo context could not see it.
+[`@scanupload/demo-seo`](packages/demo-seo) — a private workspace package that
+is deliberately not published to npm. A per-demo context could not see it.
 
 Three build arguments are passed in CI:
 
-| Build arg            | Purpose                                                                     |
-| -------------------- | --------------------------------------------------------------------------- |
-| `VITE_CLIENT_ID`     | Tenant id, inlined into the bundle                                          |
-| `VITE_SESSION_URL`   | Hub endpoint, inlined into the bundle                                       |
-| `VITE_PUBLIC_ORIGIN` | Public origin, used for the canonical link, `sitemap.xml` and `robots.txt`  |
+| Build arg            | Purpose                                                                    |
+| -------------------- | -------------------------------------------------------------------------- |
+| `VITE_CLIENT_ID`     | Tenant id, inlined into the bundle                                         |
+| `VITE_SESSION_URL`   | Hub endpoint, inlined into the bundle                                      |
+| `VITE_PUBLIC_ORIGIN` | Public origin, used for the canonical link, `sitemap.xml` and `robots.txt` |
 
 `VITE_PUBLIC_ORIGIN` must match the deployed host exactly. It has no runtime
 effect — it is read at build time by the SEO plugin.

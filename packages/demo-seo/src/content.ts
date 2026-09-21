@@ -105,7 +105,7 @@ export function UploadWidget() {
     faq: [
       {
         q: "Does it work with React Server Components?",
-        a: "The widget needs the browser, so render it inside a Client Component. In the Next.js App Router, add \"use client\" to the file that renders it.",
+        a: 'The widget needs the browser, so render it inside a Client Component. In the Next.js App Router, add "use client" to the file that renders it.',
       },
       {
         q: "Do I need Redux, Context or another state library?",
@@ -257,7 +257,7 @@ export class AppComponent {
       },
       {
         q: "How do I bind boolean props?",
-        a: "Use property binding, for example [showHeader]=\"true\". String props bind as plain attributes.",
+        a: 'Use property binding, for example [showHeader]="true". String props bind as plain attributes.',
       },
     ],
     repoPath: "packages/angular",

@@ -167,17 +167,17 @@ export function renderBody(demo: DemoSeoContent): string {
     .map((item) => `      <li>${inline(item)}</li>`)
     .join("\n");
 
-  const steps = HOW_IT_WORKS.map((item) => `      <li>${inline(item)}</li>`).join(
-    "\n",
-  );
+  const steps = HOW_IT_WORKS.map(
+    (item) => `      <li>${inline(item)}</li>`,
+  ).join("\n");
 
   const security = SECURITY.map(
     (item) => `      <li>${inline(item)}</li>`,
   ).join("\n");
 
   const faq = demo.faq
-    .map(
-      (item) => [
+    .map((item) =>
+      [
         `      <h3>${inline(item.q)}</h3>`,
         `      <p>${inline(item.a)}</p>`,
       ].join("\n"),

@@ -15,52 +15,57 @@ const MOCK_UPLOAD_PATH = "/demo-upload";
  * Set `VITE_UPLOAD_ENDPOINT` to bypass it entirely and upload somewhere real.
  */
 function mockUploadEndpoint() {
-    const handler = (req, res) => {
-        if (req.method !== "POST") {
-            res.statusCode = 405;
-            res.end();
-            return;
-        }
+  const handler = (req, res) => {
+    if (req.method !== "POST") {
+      res.statusCode = 405;
+      res.end();
+      return;
+    }
 
-        let receivedBytes = 0;
-        req.on("data", (chunk) => {
-            receivedBytes += chunk.length;
-        });
-        req.on("end", () => {
-            res.setHeader("content-type", "application/json");
-            res.end(
-                JSON.stringify({
-                    url: `mock://received/${Date.now()}`,
-                    receivedBytes,
-                    receivedAt: new Date().toISOString(),
-                }),
-            );
-        });
-    };
+    let receivedBytes = 0;
+    req.on("data", (chunk) => {
+      receivedBytes += chunk.length;
+    });
+    req.on("end", () => {
+      res.setHeader("content-type", "application/json");
+      res.end(
+        JSON.stringify({
+          url: `mock://received/${Date.now()}`,
+          receivedBytes,
+          receivedAt: new Date().toISOString(),
+        }),
+      );
+    });
+  };
 
-    return {
-        name: "scanupload-demo-mock-upload",
-        configureServer(server) {
-            server.middlewares.use(MOCK_UPLOAD_PATH, handler);
-        },
-        configurePreviewServer(server) {
-            server.middlewares.use(MOCK_UPLOAD_PATH, handler);
-        },
-    };
+  return {
+    name: "scanupload-demo-mock-upload",
+    configureServer(server) {
+      server.middlewares.use(MOCK_UPLOAD_PATH, handler);
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(MOCK_UPLOAD_PATH, handler);
+    },
+  };
 }
 
 // The bundle calls the ScanUpload hub directly (VITE_SESSION_URL is inlined at
 // build time), so no dev-server proxy is needed: the browser connects straight
 // to the hub and the hub's CORS allowlist controls access.
 export default defineConfig(() => {
-    return {
-        plugins: [svelte(), demoSeo({ slug: "svelte-demo" }), mkcert(), mockUploadEndpoint()],
-        server: {
-            // One port per demo: 5173 is react-demo, 5174 vanilla-js,
-            // 5175 angular-demo, 5177 vue-demo.
-            port: 5176,
-            open: true,
-            strictPort: true,
-        },
-    };
+  return {
+    plugins: [
+      svelte(),
+      demoSeo({ slug: "svelte-demo" }),
+      mkcert(),
+      mockUploadEndpoint(),
+    ],
+    server: {
+      // One port per demo: 5173 is react-demo, 5174 vanilla-js,
+      // 5175 angular-demo, 5177 vue-demo.
+      port: 5176,
+      open: true,
+      strictPort: true,
+    },
+  };
 });

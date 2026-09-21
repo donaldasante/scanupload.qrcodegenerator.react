@@ -95,7 +95,10 @@ export function demoSeo(options: DemoSeoOptions): Plugin {
 
       return withoutTitle
         .replace(HEAD_MARKER, head)
-        .replace(BODY_MARKER, `${renderBody(demo)}\n    ${renderNoScript(demo)}`);
+        .replace(
+          BODY_MARKER,
+          `${renderBody(demo)}\n    ${renderNoScript(demo)}`,
+        );
     },
 
     /**
