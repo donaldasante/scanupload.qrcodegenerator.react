@@ -1,0 +1,30 @@
+services:
+  scanupload.vue.example.client:
+    image: registry.gitlab.com/asanteit/scanupload/scanupload-vue-client-example:${dockerImageTag}
+    container_name: ${containerName}
+    env_file: .env
+    restart: unless-stopped
+    cap_drop: [ALL]
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - NET_BIND_SERVICE
+      - SETGID
+      - SETUID
+    mem_limit: 64m
+    pids_limit: 50
+    labels:
+      - "traefik.enable=true"
+      # Router definition
+      - "traefik.http.routers.vue-example-client.rule=Host(`${subDomain}`)" # change to your subdomain
+      - "traefik.http.routers.vue-example-client.entrypoints=web"
+
+      # Service definition (tell Traefik which port inside the container to use)
+      - "traefik.http.services.vue-example-client.loadbalancer.server.port=80"
+
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true
