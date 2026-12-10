@@ -68,13 +68,13 @@ export default defineConfig({
 </body>
 ```
 
-Remove the static block once the app has mounted:
+Remove the static block and the boot overlay once the app has mounted:
 
 ```ts
-import { removeSeoContent } from "@scanupload/demo-seo";
+import { clearStaticShell } from "@scanupload/demo-seo";
 
 // after mount / bootstrap
-removeSeoContent();
+clearStaticShell();
 ```
 
 ### Why the block goes _after_ the app root
@@ -82,6 +82,21 @@ removeSeoContent();
 Each demo's root element (`#root`, `#app`) carries `min-height: 100vh`. Putting
 the static content first would push the live widget below the fold. It is placed
 after the root so the demo stays exactly where it was, and the content follows.
+
+### Why there is a boot overlay
+
+The demos are client-rendered, so the HTML paints before any app exists. Without
+help, a visitor reads the whole crawler block for as long as the bundle takes to
+download, then watches it vanish — measured at ~660 ms on a throttled 1.6 Mbps
+connection, ~20 ms on localhost.
+
+`renderBootLoader()` therefore emits an opaque, fixed-position spinner right
+after the block. It paints over the prose from the first frame and is removed
+with it after mount. It is **CSS-only on purpose**: the deployment CSP sets
+`script-src 'self'` with no `'unsafe-inline'`, so an inline removal script would
+be blocked in production. A `<noscript>` style hides the overlay when JavaScript
+is off, and a CSS animation reveals the static content if the bundle never
+boots.
 
 ### The `<title>` fallback
 
@@ -142,7 +157,7 @@ re-clustering the five pages.
 2. Add the `<!--seo-head-->` and `<!--seo-body-->` placeholders to its
    `index.html`.
 3. Add `demoSeo({ slug: "<dir-name>" })` to its `vite.config.js`.
-4. Call `removeSeoContent()` after the app mounts.
+4. Call `clearStaticShell()` after the app mounts.
 5. Add `@scanupload/demo-seo` to its `devDependencies`.
 6. Point the pipeline's Docker task at the repository root as `buildContext`,
    and pass `VITE_PUBLIC_ORIGIN` for that demo.

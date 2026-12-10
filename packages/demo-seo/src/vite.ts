@@ -18,6 +18,7 @@ import {
   BODY_MARKER,
   HEAD_MARKER,
   renderBody,
+  renderBootLoader,
   renderHead,
   renderNoScript,
 } from "./html.js";
@@ -97,7 +98,7 @@ export function demoSeo(options: DemoSeoOptions): Plugin {
         .replace(HEAD_MARKER, head)
         .replace(
           BODY_MARKER,
-          `${renderBody(demo)}\n    ${renderNoScript(demo)}`,
+          `${renderBody(demo)}\n    ${renderBootLoader()}\n    ${renderNoScript(demo)}`,
         );
     },
 

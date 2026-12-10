@@ -1,5 +1,5 @@
 import { mount } from "svelte";
-import { removeSeoContent } from "@scanupload/demo-seo";
+import { clearStaticShell } from "@scanupload/demo-seo";
 
 // The Uppy Dashboard ships its own stylesheet. Without it the Dashboard renders
 // as unstyled HTML — a native "browse files" button, a stray "Powered by Uppy"
@@ -21,6 +21,6 @@ const app = mount(App, { target: document.getElementById("app")! });
 
 // The static SEO block was baked into index.html for crawlers. Svelte has now
 // mounted over it, so drop it rather than leaving a duplicate page underneath.
-removeSeoContent();
+clearStaticShell();
 
 export default app;

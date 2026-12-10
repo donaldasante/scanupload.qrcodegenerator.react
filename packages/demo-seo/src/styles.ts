@@ -1,13 +1,21 @@
 /**
- * Styles for the static SEO block.
+ * Styles for the static SEO block and the boot overlay.
  *
  * Inlined into `<head>` at build time rather than imported from JavaScript, so
- * the block is styled the moment the HTML arrives. If it waited for the bundle
- * it would flash unstyled first, and a crawler that does not run JavaScript
- * would see no layout at all.
+ * both are laid out the moment the HTML arrives. If they waited for the bundle
+ * the block would flash unstyled first, and a crawler that does not run
+ * JavaScript would see no layout at all.
  *
- * Everything is scoped under `.seo-content` so it cannot leak into the demo,
- * and the block is removed from the DOM once the app mounts anyway.
+ * Everything is scoped under `.seo-content` or `.sqg-boot` so it cannot leak
+ * into the demo, and both are removed from the DOM once the app mounts anyway.
+ *
+ * The boot overlay exists to stop the crawler block being *seen*: the demos are
+ * client-rendered, so between first paint and the bundle executing there is no
+ * app on screen, and without an overlay the visitor reads a full page of SEO
+ * prose that then vanishes. The overlay is opaque and paints over it. It is
+ * deliberately CSS-only — the deployment CSP sets `script-src 'self'` with no
+ * `'unsafe-inline'`, so an inline removal script would be blocked in
+ * production — and it steps aside on its own if the bundle never boots.
  */
 export const SEO_STYLES = `
 .seo-content {
@@ -21,6 +29,38 @@ export const SEO_STYLES = `
   line-height: 1.6;
   color: #374151;
   border-top: 1px solid #e5e7eb;
+}
+.sqg-boot {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  display: grid;
+  place-items: center;
+  background: #f3f4f6;
+  animation: sqg-boot-release 0.4s ease 20s forwards;
+}
+/* The static block still occupies height behind the overlay; don't let the
+   visitor scroll it while booting. Ignored by browsers without :has(). */
+html:has(.sqg-boot) {
+  overflow: hidden;
+}
+.sqg-boot__spinner {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 9999px;
+  border: 3px solid #d1d5db;
+  border-top-color: #1e3a5f;
+  animation: sqg-boot-spin 0.8s linear infinite;
+}
+@keyframes sqg-boot-spin {
+  to { transform: rotate(360deg); }
+}
+/* If the app never boots, reveal the static content instead of a dead spinner. */
+@keyframes sqg-boot-release {
+  to { opacity: 0; visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sqg-boot__spinner { animation-duration: 2.4s; }
 }
 .seo-content *,
 .seo-content *::before,

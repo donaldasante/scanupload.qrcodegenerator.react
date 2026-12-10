@@ -26,6 +26,9 @@ export const BODY_MARKER = "<!--seo-body-->";
 /** Id of the static block, used by the client to remove it after mount. */
 export const SEO_ROOT_ID = "seo-content";
 
+/** Id of the opaque overlay that hides the static block until the app mounts. */
+export const BOOT_ROOT_ID = "sqg-boot";
+
 /** Escape text for use in HTML text nodes and attribute values. */
 export function escapeHtml(value: string): string {
   return value
@@ -242,9 +245,27 @@ export function renderBody(demo: DemoSeoContent): string {
     ``,
     `<!--`,
     `  The block above is static markup for crawlers. It is placed after the app`,
-    `  root so it never pushes the live widget below the fold, and the client`,
-    `  removes it once the app has mounted.`,
+    `  root so it never pushes the live widget below the fold, and the boot`,
+    `  overlay paints over it until the client removes both after mount: a`,
+    `  non-JS crawler reads the markup, a visitor never sees it.`,
     `-->`,
+  ].join("\n");
+}
+
+/**
+ * The opaque boot overlay.
+ *
+ * Rendered after the static block and painted over it. The demos are
+ * client-rendered, so without this the visitor reads the crawler prose for as
+ * long as the bundle takes to download and execute, then watches it disappear.
+ * It is CSS-only because the deployment CSP forbids inline scripts, and the
+ * client removes it (with the static block) once the app has mounted.
+ */
+export function renderBootLoader(): string {
+  return [
+    `<div id="${BOOT_ROOT_ID}" class="sqg-boot" role="status" aria-label="Loading demo">`,
+    `  <span class="sqg-boot__spinner" aria-hidden="true"></span>`,
+    `</div>`,
   ].join("\n");
 }
 
@@ -252,11 +273,20 @@ export function renderBody(demo: DemoSeoContent): string {
  * `<noscript>` fallback, injected into `<body>` at build time.
  *
  * The demos are client-rendered, so without JavaScript a visitor sees an empty
- * shell. This gives them the essentials and a link to the dashboard.
+ * shell. This gives them the essentials and a link to the dashboard, and hides
+ * the boot overlay — with no JavaScript nothing would ever remove it.
  */
 export function renderNoScript(demo: DemoSeoContent): string {
   return [
     `<noscript>`,
+    `  <style>`,
+    `    #${BOOT_ROOT_ID} { display: none; }`,
+    `    /* Nothing will remove the overlay, so release the scroll lock it holds. */`,
+    `    html { overflow: auto !important; }`,
+    `    /* Every demo's app root is empty without JavaScript; drop it so the`,
+    `       fallback text below is what the visitor sees first. */`,
+    `    #root:empty, #app:empty, app-root:empty { display: none; }`,
+    `  </style>`,
     `  <p>`,
     `    This demo needs JavaScript to render the live upload widget.`,
     `    ScanUpload for ${escapeHtml(demo.framework)} is published as`,

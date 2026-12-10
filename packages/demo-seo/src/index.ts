@@ -29,6 +29,7 @@ export {
 } from "./content.js";
 
 export {
+  BOOT_ROOT_ID,
   BODY_MARKER,
   HEAD_MARKER,
   SEO_ROOT_ID,
@@ -36,6 +37,7 @@ export {
   escapeHtml,
   inline,
   renderBody,
+  renderBootLoader,
   renderHead,
   renderJsonLd,
   renderNoScript,
@@ -45,4 +47,4 @@ export { robotsTxt, sitemapXml } from "./crawler-files.js";
 
 export { SEO_STYLES } from "./styles.js";
 
-export { removeSeoContent } from "./client.js";
+export { clearStaticShell, removeSeoContent } from "./client.js";

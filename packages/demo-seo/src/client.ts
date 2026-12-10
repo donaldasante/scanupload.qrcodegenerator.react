@@ -1,33 +1,43 @@
 /**
- * Client-side helper for the static SEO block.
+ * Client-side helper for the pre-hydration static shell.
  *
- * The block is rendered into `index.html` at build time so crawlers see real
- * content without executing JavaScript. Once the SPA has mounted, the block
- * would be a duplicate page sitting under the live demo, so the client removes
- * it.
+ * The SEO block and the boot overlay are rendered into `index.html` at build
+ * time. The block gives crawlers real content without executing JavaScript, and
+ * the overlay stops a visitor seeing that content while the bundle loads. Once
+ * the SPA has mounted both are duplicates of what is on screen, so the client
+ * removes them.
  *
- * Removal is safe to call more than once and safe to call when the block is
- * absent (for example in a dev server that did not inject it).
+ * Clearing is safe to call more than once and safe to call when either node is
+ * absent (for example in a dev server that did not inject them).
  */
 
-import { SEO_ROOT_ID } from "./html.js";
+import { BOOT_ROOT_ID, SEO_ROOT_ID } from "./html.js";
 
-export { SEO_ROOT_ID };
+export { BOOT_ROOT_ID, SEO_ROOT_ID };
 
 /**
- * Remove the static SEO block from the DOM.
+ * Remove the static SEO block and the boot overlay from the DOM.
  *
- * Call this once the app has rendered. It is a no-op if the block is not
+ * Call this once the app has rendered. It is a no-op for whichever node is not
  * present, so it needs no guard at the call site.
  *
- * @returns `true` if a block was found and removed.
+ * @returns `true` if at least one node was found and removed.
  */
-export function removeSeoContent(): boolean {
+export function clearStaticShell(): boolean {
   if (typeof document === "undefined") return false;
 
-  const node = document.getElementById(SEO_ROOT_ID);
-  if (!node) return false;
-
-  node.remove();
-  return true;
+  let removed = false;
+  for (const id of [SEO_ROOT_ID, BOOT_ROOT_ID]) {
+    const node = document.getElementById(id);
+    if (node) {
+      node.remove();
+      removed = true;
+    }
+  }
+  return removed;
 }
+
+/**
+ * @deprecated Use {@link clearStaticShell}, which also clears the boot overlay.
+ */
+export const removeSeoContent = clearStaticShell;

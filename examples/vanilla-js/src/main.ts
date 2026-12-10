@@ -6,7 +6,7 @@ import {
   QrCodeGeneratorElement,
   type QrCodeGeneratorElementSetOptions,
 } from "@scanupload/qr-code-generator-vanilla";
-import { removeSeoContent } from "@scanupload/demo-seo";
+import { clearStaticShell } from "@scanupload/demo-seo";
 
 // The Uppy Dashboard ships its own stylesheet. Without it the Dashboard renders
 // as unstyled HTML — a native "browse files" button, a stray "Powered by Uppy"
@@ -121,7 +121,7 @@ void widget.start().then(() => {
   // The static SEO block was baked into index.html for crawlers. The widget
   // has now rendered, so drop it rather than leaving a duplicate page
   // underneath.
-  removeSeoContent();
+  clearStaticShell();
 });
 
 // ── Panel sizing ────────────────────────────────────────────────────────────

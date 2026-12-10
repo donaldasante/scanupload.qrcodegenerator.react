@@ -1,6 +1,6 @@
 import "zone.js";
 import { bootstrapApplication } from "@angular/platform-browser";
-import { removeSeoContent } from "@scanupload/demo-seo";
+import { clearStaticShell } from "@scanupload/demo-seo";
 
 // The Uppy Dashboard ships its own stylesheet. Without it the Dashboard renders
 // as unstyled HTML — a native "browse files" button, a stray "Powered by Uppy"
@@ -23,6 +23,6 @@ bootstrapApplication(AppComponent)
     // The static SEO block was baked into index.html for crawlers. Angular
     // has now bootstrapped over it, so drop it rather than leaving a
     // duplicate page underneath.
-    removeSeoContent();
+    clearStaticShell();
   })
   .catch((err) => console.error(err));

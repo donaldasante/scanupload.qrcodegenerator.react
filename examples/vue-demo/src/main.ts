@@ -1,5 +1,5 @@
 import { createApp } from "vue";
-import { removeSeoContent } from "@scanupload/demo-seo";
+import { clearStaticShell } from "@scanupload/demo-seo";
 
 if (import.meta.env.PROD) {
   console.log = () => {};
@@ -20,4 +20,4 @@ createApp(App).mount("#app");
 
 // The static SEO block was baked into index.html for crawlers. Vue has now
 // mounted over it, so drop it rather than leaving a duplicate page underneath.
-removeSeoContent();
+clearStaticShell();
