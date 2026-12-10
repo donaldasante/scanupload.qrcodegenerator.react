@@ -2,16 +2,16 @@ export class ApiError extends Error {
     constructor(
         public status: number,
         public statusText: string,
-        public response?: any
+        public response?: unknown
     ) {
         super(`HTTP ${status}: ${statusText}`);
         this.name = 'ApiError';
     }
 }
 
-export async function postData<T = any>(
+export async function postData<T = unknown>(
     url: string,
-    data?: Record<string, any> | any[] | null,
+    data?: Record<string, unknown> | unknown[] | null,
     options?: {
         headers?: Record<string, string>;
         signal?: AbortSignal;
@@ -66,8 +66,8 @@ export async function postData<T = any>(
         }
         if (error instanceof Error) {
             console.error('Network error:', error.message);
-            throw new Error('Network error occurred');
+            throw new Error('Network error occurred', { cause: error });
         }
-        throw new Error('Unknown error occurred');
+        throw new Error('Unknown error occurred', { cause: error });
     }
 }

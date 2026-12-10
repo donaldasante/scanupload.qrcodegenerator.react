@@ -19,7 +19,15 @@ export default defineConfig({
       fileName: (format) => `index.${format}.js`,
     },
     rollupOptions: {
-      external: ["vue", "@scanupload/qr-code-generator-core"],
+      // Everything that renders at runtime stays external: bundling these
+      // would inline a second copy of the icon set and stop the consumer's
+      // bundler from tree-shaking it.
+      external: [
+        "vue",
+        "@lucide/vue",
+        "qrcode.vue",
+        "@scanupload/qr-code-generator-core",
+      ],
       output: {
         globals: {
           vue: "Vue",

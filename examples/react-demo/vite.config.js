@@ -59,6 +59,18 @@ export default defineConfig(() => {
       mkcert(),
       mockUploadEndpoint(),
     ],
+    build: {
+      rollupOptions: {
+        output: {
+          // Keep framework/vendor code in stable chunks so the app chunk stays
+          // small and browser caches survive app-only changes.
+          manualChunks: {
+            react: ["react", "react-dom", "react-dom/client", "react/jsx-runtime"],
+            uppy: ["@uppy/core", "@uppy/dashboard", "@uppy/xhr-upload"],
+          },
+        },
+      },
+    },
     server: {
       // One port per demo: 5174 vanilla-js, 5175 angular-demo,
       // 5176 svelte-demo, 5177 vue-demo.

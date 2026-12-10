@@ -240,7 +240,7 @@ export class AppComponent {
     ],
     whyHeading: "Why Angular teams pick it",
     why: [
-      "Peer dependencies are @angular/core >= 20.2.0 and @angular/common >= 20.2.0.",
+      "Peer dependencies are @angular/core >= 20.3.36 and @angular/common >= 20.3.36.",
       "Standalone by default — no NgModule, no declarations array and no shared module to create.",
       "The selector sqg-qr-code-generator reads like any other element in your template.",
       "Strings bind as plain attributes and booleans as [propName], so there are no wrapper directives to learn.",
@@ -253,7 +253,7 @@ export class AppComponent {
       },
       {
         q: "Does it support older Angular versions?",
-        a: "It requires @angular/core 20.2.0 or later.",
+        a: "It requires @angular/core 20.3.36 or later; there is no upper bound, because the package ships partial-Ivy declarations that your build links against your own Angular version.",
       },
       {
         q: "How do I bind boolean props?",

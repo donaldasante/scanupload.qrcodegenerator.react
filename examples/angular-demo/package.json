@@ -9,28 +9,28 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@angular/common": "^20.3.0",
-    "@angular/compiler": "^20.3.0",
-    "@angular/core": "^20.3.0",
-    "@angular/forms": "^20.3.0",
-    "@angular/platform-browser": "^20.3.0",
-    "@scanupload/qr-code-generator-core": "^0.2.3",
-    "@scanupload/qr-code-generator-angular": "^0.2.3",
-    "@scanupload/qr-code-generator-uppy": "^0.2.3",
-    "@uppy/core": "^6.0.1",
-    "@uppy/dashboard": "^6.0.0",
-    "@uppy/xhr-upload": "^6.0.0",
-    "rxjs": "^7.8.1",
-    "tslib": "^2.8.1",
-    "zone.js": "^0.15.0"
+    "@angular/common": "^20.3.36",
+    "@angular/compiler": "^20.3.36",
+    "@angular/core": "^20.3.36",
+    "@angular/forms": "^20.3.36",
+    "@angular/platform-browser": "^20.3.36",
+    "@scanupload/qr-code-generator-core": "^0.3.0",
+    "@scanupload/qr-code-generator-angular": "^0.3.0",
+    "@scanupload/qr-code-generator-uppy": "^0.3.0",
+    "@uppy/core": "^6.3.2",
+    "@uppy/dashboard": "^6.0.3",
+    "@uppy/xhr-upload": "^6.0.1",
+    "rxjs": "^7.8.2",
+    "tslib": "^2.9.1",
+    "zone.js": "^0.15.1"
   },
   "devDependencies": {
-    "@scanupload/demo-seo": "^0.2.3",
-    "@analogjs/vite-plugin-angular": "^2.6.1",
-    "@angular/build": "^20.3.0",
-    "@angular/compiler-cli": "^20.3.0",
+    "@scanupload/demo-seo": "^0.3.0",
+    "@analogjs/vite-plugin-angular": "^2.9.8",
+    "@angular/build": "^20.3.43",
+    "@angular/compiler-cli": "^20.3.36",
     "typescript": "^5.9.3",
-    "vite": "^7.1.11",
-    "vite-plugin-mkcert": "^1.17.8"
+    "vite": "^7.3.8",
+    "vite-plugin-mkcert": "^1.17.12"
   }
 }

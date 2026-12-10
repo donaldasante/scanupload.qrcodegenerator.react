@@ -1,10 +1,20 @@
 {
   "name": "@scanupload/qr-code-generator-uppy",
-  "version": "0.2.3",
+  "version": "0.3.0",
   "description": "Official Uppy plugin for the ScanUpload QR Code Generator — receive files uploaded from a phone via QR code and hand them straight to an Uppy instance.",
   "main": "dist/index.es.js",
   "module": "dist/index.es.js",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.es.js",
+      "default": "./dist/index.es.js"
+    },
+    "./dist/*": "./dist/*",
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
   "files": [
     "dist"
   ],
@@ -13,15 +23,15 @@
     "smoke": "node smoke.mjs"
   },
   "peerDependencies": {
-    "@scanupload/qr-code-generator-core": "^0.2.3",
+    "@scanupload/qr-code-generator-core": "^0.3.0",
     "@uppy/core": "^6.0.0"
   },
   "devDependencies": {
-    "@scanupload/qr-code-generator-core": "^0.2.3",
-    "@uppy/core": "^6.0.1",
+    "@scanupload/qr-code-generator-core": "^0.3.0",
+    "@uppy/core": "^6.3.2",
     "typescript": "^5.9.3",
-    "vite": "^7.1.11",
-    "vite-plugin-dts": "^4.5.4"
+    "vite": "^7.3.8",
+    "vite-plugin-dts": "^5.1.2"
   },
   "keywords": [
     "scanupload",

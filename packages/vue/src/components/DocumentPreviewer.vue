@@ -14,7 +14,7 @@ import {
     FileJson,
     Presentation,
     SquareX
-} from 'lucide-vue-next';
+} from '@lucide/vue';
 import ProgressBar from './ProgressBar.vue';
 import type { UploadedFile } from '@scanupload/qr-code-generator-core';
 

@@ -9,17 +9,17 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@scanupload/qr-code-generator-core": "^0.2.3",
-    "@scanupload/qr-code-generator-uppy": "^0.2.3",
-    "@scanupload/qr-code-generator-vanilla": "^0.2.3",
-    "@uppy/core": "^6.0.1",
-    "@uppy/dashboard": "^6.0.0",
-    "@uppy/xhr-upload": "^6.0.0"
+    "@scanupload/qr-code-generator-core": "^0.3.0",
+    "@scanupload/qr-code-generator-uppy": "^0.3.0",
+    "@scanupload/qr-code-generator-vanilla": "^0.3.0",
+    "@uppy/core": "^6.3.2",
+    "@uppy/dashboard": "^6.0.3",
+    "@uppy/xhr-upload": "^6.0.1"
   },
   "devDependencies": {
-    "@scanupload/demo-seo": "^0.2.3",
+    "@scanupload/demo-seo": "^0.3.0",
     "typescript": "^5.9.3",
-    "vite": "^7.1.11",
-    "vite-plugin-mkcert": "^1.17.8"
+    "vite": "^7.3.8",
+    "vite-plugin-mkcert": "^1.17.12"
   }
 }

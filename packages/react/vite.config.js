@@ -19,9 +19,19 @@ export default defineConfig({
       fileName: (format) => `index.${format}.js`,
     },
     rollupOptions: {
+      // Everything that renders at runtime stays external: bundling these
+      // would inline a second copy of the icon sets and stop the consumer's
+      // bundler from tree-shaking them. `react-icons` is imported per icon
+      // pack (`react-icons/ci`, …), so it needs a pattern rather than a name.
       external: [
         "react",
         "react-dom",
+        "react-dom/client",
+        "react/jsx-runtime",
+        "react/jsx-dev-runtime",
+        "lucide-react",
+        /^react-icons(\/.*)?$/,
+        "react-qr-code",
         "@scanupload/qr-code-generator-core",
       ],
       output: {

@@ -22,7 +22,8 @@
   },
   "angularCompilerOptions": {
     "strictTemplates": true,
-    "enableI18nLegacyMessageIdFormat": false
+    "enableI18nLegacyMessageIdFormat": false,
+    "compilationMode": "partial"
   },
   "include": ["src"]
 }

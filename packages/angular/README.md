@@ -10,7 +10,18 @@ uploaded-file previews.
 npm install @scanupload/qr-code-generator-angular
 ```
 
-Peer dependencies: `@angular/core >= 20.2.0`, `@angular/common >= 20.2.0`.
+Peer dependencies: `@angular/core >= 20.3.36`, `@angular/common >= 20.3.36`.
+
+> **Version floor is deliberate.** 20.3.36 is the first release free of the
+> `HttpTransferCache` cross-request reuse, XSRF token leak and i18n/host-binding
+> XSS advisories that affect earlier 20.x releases.
+>
+> There is deliberately no upper bound: the package ships **partial-Ivy**
+> declarations (`ɵɵngDeclareComponent`), so your build's linker compiles it
+> against your own Angular version. That requires a linker-aware builder —
+> Angular CLI / `@angular/build`, or `@analogjs/vite-plugin-angular` (dev and
+> build both link `fesm20*` files). A plain bundler with no Angular linker will
+> not work.
 
 ## Quick start
 

@@ -56,24 +56,38 @@ function mockUploadEndpoint() {
 export default defineConfig(() => {
   return {
     plugins: [
+      /**
+       * Ahead-of-time compilation happens at build time, so the runtime
+       * compiler is not shipped and `@angular/compiler` never reaches the
+       * bundle. The Compilation API is Angular's supported emit path — the
+       * plugin's legacy emit path emits decorators instead of `ɵcmp` for
+       * application (non-lib) builds, which silently forces JIT.
+       */
       angular({
         tsconfig: resolve(__dirname, "tsconfig.json"),
-        /**
-         * The demo loads the runtime compiler (`import '@angular/compiler'`
-         * in `main.ts`) because it has no ahead-of-time setup, so the
-         * plugin has to be told that. Left at its default, the plugin
-         * assumes AOT: its build optimizer inlines `ngJitMode: false`
-         * and marks every Angular bundle — `@angular/compiler`
-         * included — side-effect free, so the compiler is dropped from
-         * the production build and the app dies at bootstrap with
-         * "JIT compiler unavailable".
-         */
-        jit: true,
+        experimental: { useAngularCompilationAPI: true },
       }),
       demoSeo({ slug: "angular-demo" }),
       mkcert(),
       mockUploadEndpoint(),
     ],
+    build: {
+      rollupOptions: {
+        output: {
+          // Keep the framework and the Uppy uploader in stable vendor chunks
+          // so the app chunk stays small and caches survive app-only changes.
+          manualChunks: {
+            angular: [
+              "@angular/core",
+              "@angular/common",
+              "@angular/platform-browser",
+              "@angular/forms",
+            ],
+            uppy: ["@uppy/core", "@uppy/dashboard", "@uppy/xhr-upload"],
+          },
+        },
+      },
+    },
     server: {
       // One port per demo: 5173 is react-demo, 5174 vanilla-js,
       // 5176 svelte-demo, 5177 vue-demo.

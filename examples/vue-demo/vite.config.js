@@ -59,6 +59,18 @@ export default defineConfig(() => {
       mkcert(),
       mockUploadEndpoint(),
     ],
+    build: {
+      rollupOptions: {
+        output: {
+          // Keep the framework and the Uppy uploader in stable vendor chunks
+          // so the app chunk stays small and caches survive app-only changes.
+          manualChunks: {
+            vue: ["vue"],
+            uppy: ["@uppy/core", "@uppy/dashboard", "@uppy/xhr-upload"],
+          },
+        },
+      },
+    },
     server: {
       // One port per demo: 5173 is react-demo, 5174 vanilla-js, 5175
       // angular-demo, 5176 svelte-demo. This one used to share 5173 with

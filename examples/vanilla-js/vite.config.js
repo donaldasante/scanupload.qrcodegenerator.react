@@ -53,6 +53,17 @@ function mockUploadEndpoint() {
 export default defineConfig(() => {
   return {
     plugins: [demoSeo({ slug: "vanilla-js" }), mkcert(), mockUploadEndpoint()],
+    build: {
+      rollupOptions: {
+        output: {
+          // Keep the Uppy uploader in a stable vendor chunk so the app chunk
+          // stays small and caches survive app-only changes.
+          manualChunks: {
+            uppy: ["@uppy/core", "@uppy/dashboard", "@uppy/xhr-upload"],
+          },
+        },
+      },
+    },
     server: {
       // One port per demo: 5173 is react-demo, 5175 angular-demo,
       // 5176 svelte-demo, 5177 vue-demo.

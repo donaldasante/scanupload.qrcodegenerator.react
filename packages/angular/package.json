@@ -1,11 +1,22 @@
 {
   "name": "@scanupload/qr-code-generator-angular",
-  "version": "0.2.3",
+  "version": "0.3.0",
   "description": "Angular wrapper for the ScanUpload QR Code Generator — QR code component with real-time file upload previews.",
-  "main": "dist/index.es.js",
-  "module": "dist/index.es.js",
-  "style": "dist/index.css",
-  "types": "dist/index.d.ts",
+  "main": "./dist/fesm2022/qr-code-generator-angular.mjs",
+  "module": "./dist/fesm2022/qr-code-generator-angular.mjs",
+  "types": "./dist/index.d.ts",
+  "style": "./dist/index.css",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/fesm2022/qr-code-generator-angular.mjs"
+    },
+    "./dist/*": "./dist/*",
+    "./package.json": "./package.json"
+  },
+  "sideEffects": [
+    "**/*.css"
+  ],
   "files": [
     "dist"
   ],
@@ -13,29 +24,28 @@
     "build": "vite build"
   },
   "peerDependencies": {
-    "@angular/common": ">=20.2.0",
-    "@angular/core": ">=20.2.0"
+    "@angular/common": ">=20.3.36",
+    "@angular/core": ">=20.3.36"
   },
   "dependencies": {
-    "@scanupload/qr-code-generator-core": "^0.2.3",
-    "lucide": "^0.562.0",
-    "qrcode": "^1.5.4",
-    "tslib": "^2.8.1"
+    "@scanupload/qr-code-generator-core": "^0.3.0",
+    "lucide": "^1.89.0",
+    "tslib": "^2.9.1"
   },
   "devDependencies": {
-    "@analogjs/vite-plugin-angular": "^2.6.1",
-    "@angular/build": "^20.3.0",
-    "@angular/common": "^20.3.0",
-    "@angular/compiler": "^20.3.0",
-    "@angular/compiler-cli": "^20.3.0",
-    "@angular/core": "^20.3.0",
-    "@angular/platform-browser": "^20.3.0",
-    "@types/qrcode": "^1.5.5",
-    "rxjs": "^7.8.1",
+    "@analogjs/vite-plugin-angular": "^2.9.8",
+    "@angular/build": "^20.3.43",
+    "@angular/common": "^20.3.36",
+    "@angular/compiler": "^20.3.36",
+    "@angular/compiler-cli": "^20.3.36",
+    "@angular/core": "^20.3.36",
+    "@angular/platform-browser": "^20.3.36",
+    "@types/qrcode": "^1.5.6",
+    "qrcode": "^1.5.4",
+    "rxjs": "^7.8.2",
     "typescript": "^5.9.3",
-    "vite": "^7.1.11",
-    "vite-plugin-dts": "^4.5.4",
-    "zone.js": "^0.15.0"
+    "vite": "^7.3.8",
+    "zone.js": "^0.15.1"
   },
   "keywords": [
     "scanupload",

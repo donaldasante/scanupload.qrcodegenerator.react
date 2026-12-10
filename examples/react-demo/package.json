@@ -9,24 +9,24 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@scanupload/qr-code-generator-core": "^0.2.3",
-    "@scanupload/qr-code-generator-react": "^0.2.3",
-    "@scanupload/qr-code-generator-uppy": "^0.2.3",
-    "@uppy/core": "^6.0.1",
-    "@uppy/dashboard": "^6.0.0",
-    "@uppy/xhr-upload": "^6.0.0",
-    "react": ">=19",
-    "react-dom": ">=19"
+    "@scanupload/qr-code-generator-core": "^0.3.0",
+    "@scanupload/qr-code-generator-react": "^0.3.0",
+    "@scanupload/qr-code-generator-uppy": "^0.3.0",
+    "@uppy/core": "^6.3.2",
+    "@uppy/dashboard": "^6.0.3",
+    "@uppy/xhr-upload": "^6.0.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@scanupload/demo-seo": "^0.2.3",
-    "@tailwindcss/vite": "^4.1.14",
-    "@types/react": "^19.1.8",
-    "@types/react-dom": "^19.1.6",
-    "@vitejs/plugin-react": "^4.6.0",
-    "tailwindcss": "^4.1.14",
+    "@scanupload/demo-seo": "^0.3.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3",
-    "vite": "^7.1.11",
-    "vite-plugin-mkcert": "^1.17.8"
+    "vite": "^7.3.8",
+    "vite-plugin-mkcert": "^1.17.12"
   }
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import QrcodeVue from 'qrcode.vue';
-import { RotateCw } from 'lucide-vue-next';
+import { RotateCw } from '@lucide/vue';
 import type { QrCodeGeneratorCore, ScanUploadFileOrigin, UploadedFile } from '@scanupload/qr-code-generator-core';
 import Logo from './components/Logo.vue';
 import DocumentPreviewer from './components/DocumentPreviewer.vue';

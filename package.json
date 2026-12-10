@@ -23,29 +23,30 @@
     "dev:vue": "npm run dev --workspace=examples/vue-demo",
     "dev:angular": "npm run dev --workspace=examples/angular-demo",
     "dev:svelte": "npm run dev --workspace=examples/svelte-demo",
-    "lint": "eslint packages --ext ts,tsx --report-unused-disable-directives --max-warnings 0"
+    "lint": "eslint packages --report-unused-disable-directives --max-warnings 0"
   },
   "devDependencies": {
-    "esbuild": "0.28.1",
-    "eslint": "^10.8.0",
-    "typescript": "^5.9.3"
+    "@eslint/js": "^10.0.1",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.16.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.75.0"
   },
   "overrides": {
-    "next": {
-      "postcss": "8.5.16"
-    },
-    "vite": {
-      "esbuild": "0.28.1"
-    }
+    "beasties": "^0.5.7",
+    "esbuild": "^0.28.2",
+    "postcss": "^8.5.34",
+    "tslib": "^2.9.1",
+    "vite": "^7.3.8"
   },
   "author": "Donald Asante",
   "license": "MIT",
   "optionalDependencies": {
-    "lightningcss-darwin-arm64": "1.32.0",
-    "lightningcss-darwin-x64": "1.32.0",
-    "lightningcss-linux-arm64-gnu": "1.32.0",
-    "lightningcss-linux-x64-gnu": "1.32.0",
-    "lightningcss-linux-x64-musl": "1.32.0",
-    "lightningcss-win32-x64-msvc": "1.32.0"
+    "lightningcss-darwin-arm64": "1.33.0",
+    "lightningcss-darwin-x64": "1.33.0",
+    "lightningcss-linux-arm64-gnu": "1.33.0",
+    "lightningcss-linux-x64-gnu": "1.33.0",
+    "lightningcss-linux-x64-musl": "1.33.0",
+    "lightningcss-win32-x64-msvc": "1.33.0"
   }
 }

@@ -1,11 +1,23 @@
 {
   "name": "@scanupload/qr-code-generator-react",
-  "version": "0.2.3",
+  "version": "0.3.0",
   "description": "React wrapper for the ScanUpload QR Code Generator — QR code component with real-time file upload previews.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.es.js",
   "style": "dist/index.css",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.es.js",
+      "require": "./dist/index.cjs.js"
+    },
+    "./dist/*": "./dist/*",
+    "./package.json": "./package.json"
+  },
+  "sideEffects": [
+    "**/*.css"
+  ],
   "files": [
     "dist"
   ],
@@ -17,18 +29,18 @@
     "react-dom": ">=19"
   },
   "dependencies": {
-    "@scanupload/qr-code-generator-core": "^0.2.3",
-    "lucide-react": "^0.562.0",
-    "react-icons": "^5.5.0",
-    "react-qr-code": "^2.0.18"
+    "@scanupload/qr-code-generator-core": "^0.3.0",
+    "lucide-react": "^1.89.0",
+    "react-icons": "^5.7.0",
+    "react-qr-code": "^2.2.0"
   },
   "devDependencies": {
-    "@types/react": "^19.1.8",
-    "@types/react-dom": "^19.1.6",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^4.7.0",
     "typescript": "^5.9.3",
-    "vite": "^7.3.5",
-    "vite-plugin-dts": "^4.5.4"
+    "vite": "^7.3.8",
+    "vite-plugin-dts": "^5.1.2"
   },
   "keywords": [
     "scanupload",

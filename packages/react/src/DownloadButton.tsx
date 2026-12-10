@@ -126,7 +126,7 @@ async function downloadFile(file: UploadedFile): Promise<void> {
     try {
         response = await fetch(file.url, { credentials: 'include' });
     } catch (err) {
-        throw new Error(`Network error downloading "${file.name}".`);
+        throw new Error(`Network error downloading "${file.name}".`, { cause: err });
     }
 
     if (!response.ok) {

@@ -1,11 +1,23 @@
 {
   "name": "@scanupload/qr-code-generator-vue",
-  "version": "0.2.3",
+  "version": "0.3.0",
   "description": "Vue 3 wrapper for the ScanUpload QR Code Generator — QR code component with real-time file upload previews.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.es.js",
   "style": "dist/index.css",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.es.js",
+      "require": "./dist/index.cjs.js"
+    },
+    "./dist/*": "./dist/*",
+    "./package.json": "./package.json"
+  },
+  "sideEffects": [
+    "**/*.css"
+  ],
   "files": [
     "dist"
   ],
@@ -16,17 +28,17 @@
     "vue": ">=3.4"
   },
   "dependencies": {
-    "@scanupload/qr-code-generator-core": "^0.2.3",
-    "lucide-vue-next": "^0.562.0",
-    "qrcode.vue": "^3.6.0"
+    "@lucide/vue": "^1.89.0",
+    "@scanupload/qr-code-generator-core": "^0.3.0",
+    "qrcode.vue": "^3.11.1"
   },
   "devDependencies": {
-    "@vitejs/plugin-vue": "^6.0.0",
+    "@vitejs/plugin-vue": "^6.1.1",
     "typescript": "^5.9.3",
-    "vite": "^7.1.11",
-    "vite-plugin-dts": "^4.5.4",
-    "vue": "^3.5.13",
-    "vue-tsc": "^2.2.10"
+    "vite": "^7.3.8",
+    "vite-plugin-dts": "^5.1.2",
+    "vue": "^3.5.47",
+    "vue-tsc": "^3.4.1"
   },
   "keywords": [
     "scanupload",

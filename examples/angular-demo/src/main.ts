@@ -1,11 +1,4 @@
 import "zone.js";
-// Load the Angular JIT compiler: this app has no ahead-of-time plugin, so the
-// components are compiled in the browser by the runtime compiler. That applies
-// to `vite build` as well as `vite dev` — `@angular/compiler` declares itself
-// side-effect free, so the production bundle only keeps it because
-// `vite.config.js` marks that module as side-effectful. Without it, bootstrap
-// fails with "JIT compiler unavailable".
-import "@angular/compiler";
 import { bootstrapApplication } from "@angular/platform-browser";
 import { removeSeoContent } from "@scanupload/demo-seo";
 

@@ -11,21 +11,21 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@scanupload/qr-code-generator-core": "^0.2.3",
-    "@scanupload/qr-code-generator-uppy": "^0.2.3",
-    "@scanupload/qr-code-generator-vue": "^0.2.3",
-    "@uppy/core": "^6.0.1",
-    "@uppy/dashboard": "^6.0.0",
-    "@uppy/xhr-upload": "^6.0.0",
-    "lucide-vue-next": "^0.562.0",
-    "vue": "^3.5.13"
+    "@scanupload/qr-code-generator-core": "^0.3.0",
+    "@scanupload/qr-code-generator-uppy": "^0.3.0",
+    "@scanupload/qr-code-generator-vue": "^0.3.0",
+    "@uppy/core": "^6.3.2",
+    "@uppy/dashboard": "^6.0.3",
+    "@uppy/xhr-upload": "^6.0.1",
+    "@lucide/vue": "^1.89.0",
+    "vue": "^3.5.47"
   },
   "devDependencies": {
-    "@scanupload/demo-seo": "^0.2.3",
-    "@vitejs/plugin-vue": "^6.0.0",
+    "@scanupload/demo-seo": "^0.3.0",
+    "@vitejs/plugin-vue": "^6.1.1",
     "typescript": "^5.9.3",
-    "vite": "^7.1.11",
-    "vite-plugin-mkcert": "^1.17.8",
-    "vue-tsc": "^2.2.10"
+    "vite": "^7.3.8",
+    "vite-plugin-mkcert": "^1.17.12",
+    "vue-tsc": "^3.4.1"
   }
 }
