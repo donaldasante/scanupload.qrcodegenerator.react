@@ -387,5 +387,5 @@
 </section>
 
 <p class="demo-back-link">
-    <a href="https://app.scanupload.net/" class="text-blue-600 hover:text-blue-800 underline"> Back to ScanUpload </a>
+    <a href="https://scanupload.net/" class="text-blue-600 hover:text-blue-800 underline"> Back to ScanUpload </a>
 </p>

@@ -1,7 +1,7 @@
 # @scanupload/qr-code-generator-uppy
 
 Headless [Uppy](https://uppy.io/) plugin for the
-[ScanUpload](https://app.scanupload.net) hub.
+[ScanUpload](https://scanupload.net) hub.
 
 It watches a ScanUpload session for files uploaded from a phone via QR code,
 downloads each one in the browser, and hands it to Uppy with `uppy.addFile()`.
@@ -63,7 +63,7 @@ The `clientId` option identifies your tenant. Create it in the ScanUpload
 Dashboard:
 
 1. Log in or sign up to the
-   [ScanUpload Dashboard](https://app.scanupload.net/dashboard).
+   [ScanUpload Dashboard](https://scanupload.net/dashboard).
 2. Enter your company name and website URL, then click **Save**.
 3. Navigate to the **Client Credentials** section to generate your client ID.
 

@@ -1,7 +1,7 @@
 # @scanupload/qr-code-generator
 
 A multi-framework QR code generator for the
-[ScanUpload](https://app.scanupload.net) backend. A mobile device scans the QR
+[ScanUpload](https://scanupload.net) backend. A mobile device scans the QR
 code, uploads files to a ScanUpload session, and the desktop component receives
 real-time status updates over SignalR — rendering a live preview of every
 uploaded file.
@@ -64,7 +64,7 @@ The `clientId` prop identifies your tenant. Create it in the ScanUpload
 Dashboard:
 
 1. Log in or sign up to the
-   [ScanUpload Dashboard](https://app.scanupload.net/dashboard).
+   [ScanUpload Dashboard](https://scanupload.net/dashboard).
 2. Enter your company name and website URL, then click **Save**.
 3. Navigate to the **Client Credentials** section to generate your client ID.
 
@@ -230,7 +230,7 @@ from browser security policy or an origin mismatch, not from the integration.
 ### Allowed origins
 
 Register the exact public application origin in the
-[ScanUpload Dashboard](https://app.scanupload.net/dashboard): scheme, hostname
+[ScanUpload Dashboard](https://scanupload.net/dashboard): scheme, hostname
 and port must all match. `https://app.example.com` and
 `https://app.example.com:443` are not interchangeable in every CORS
 configuration. Add each environment separately.

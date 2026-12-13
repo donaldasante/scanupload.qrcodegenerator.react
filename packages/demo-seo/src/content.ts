@@ -426,9 +426,9 @@ export const CTA_HEADING = "Get started";
 export const CTA_BODY =
   "Create a client ID in the ScanUpload Dashboard, drop the component in, and accept your first phone upload.";
 
-export const DASHBOARD_URL = "https://app.scanupload.net/dashboard";
+export const DASHBOARD_URL = "https://scanupload.net/dashboard";
 
-export const SITE_ORIGIN = "https://app.scanupload.net";
+export const SITE_ORIGIN = "https://scanupload.net";
 
 export const REPO_ROOT =
   "https://github.com/donaldasante/scanupload.qrcodegenerator.react";

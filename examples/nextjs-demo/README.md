@@ -92,7 +92,7 @@ base URL without a trailing slash. The hub authenticates from the browser's
 ## Get a client ID
 
 1. Log in or sign up to the
-   [ScanUpload Dashboard](https://app.scanupload.net/dashboard).
+   [ScanUpload Dashboard](https://scanupload.net/dashboard).
 2. Enter your company name and website URL, then click **Save**.
 3. Navigate to the **Client Credentials** section to generate your client ID.
 

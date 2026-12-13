@@ -392,7 +392,7 @@ stages:
                   echo "dockerImageTag=qa"
                   echo "containerName=angular-example.scanupload"
                   echo "subDomain=angular-example.scanupload.net"
-                  echo "FRAME_SRC=${FRAME_SRC:-https://app.scanupload.net https://hub.scanupload.net}"
+                  echo "FRAME_SRC=${FRAME_SRC:-https://scanupload.net https://app.scanupload.net https://hub.scanupload.net}"
                   # wss:// is required alongside https:// because CSP treats
                   # them as separate schemes. The browser opens a WebSocket
                   # to wss://hub.scanupload.net for SignalR. Cloudflare's
@@ -418,7 +418,7 @@ stages:
                   echo "dockerImageTag=qa"
                   echo "containerName=vue-example.scanupload"
                   echo "subDomain=vue-example.scanupload.net"
-                  echo "FRAME_SRC=${FRAME_SRC:-https://app.scanupload.net https://hub.scanupload.net}"
+                  echo "FRAME_SRC=${FRAME_SRC:-https://scanupload.net https://app.scanupload.net https://hub.scanupload.net}"
                   # wss:// is required alongside https:// because CSP treats
                   # them as separate schemes. The browser opens a WebSocket
                   # to wss://hub.scanupload.net for SignalR. Cloudflare's
@@ -444,7 +444,7 @@ stages:
                   echo "dockerImageTag=qa"
                   echo "containerName=svelte-example.scanupload"
                   echo "subDomain=svelte-example.scanupload.net"
-                  echo "FRAME_SRC=${FRAME_SRC:-https://app.scanupload.net https://hub.scanupload.net}"
+                  echo "FRAME_SRC=${FRAME_SRC:-https://scanupload.net https://app.scanupload.net https://hub.scanupload.net}"
                   # wss:// is required alongside https:// because CSP treats
                   # them as separate schemes. The browser opens a WebSocket
                   # to wss://hub.scanupload.net for SignalR. Cloudflare's
@@ -470,7 +470,7 @@ stages:
                   echo "dockerImageTag=qa"
                   echo "containerName=react-example.scanupload"
                   echo "subDomain=react-example.scanupload.net"
-                  echo "FRAME_SRC=${FRAME_SRC:-https://app.scanupload.net https://hub.scanupload.net}"
+                  echo "FRAME_SRC=${FRAME_SRC:-https://scanupload.net https://app.scanupload.net https://hub.scanupload.net}"
                   # wss:// is required alongside https:// because CSP treats
                   # them as separate schemes. The browser opens a WebSocket
                   # to wss://hub.scanupload.net for SignalR. Cloudflare's
@@ -496,7 +496,7 @@ stages:
                   echo "dockerImageTag=qa"
                   echo "containerName=vanilla-example.scanupload"
                   echo "subDomain=vanilla-example.scanupload.net"
-                  echo "FRAME_SRC=${FRAME_SRC:-https://app.scanupload.net https://hub.scanupload.net}"
+                  echo "FRAME_SRC=${FRAME_SRC:-https://scanupload.net https://app.scanupload.net https://hub.scanupload.net}"
                   # wss:// is required alongside https:// because CSP treats
                   # them as separate schemes. The browser opens a WebSocket
                   # to wss://hub.scanupload.net for SignalR. Cloudflare's

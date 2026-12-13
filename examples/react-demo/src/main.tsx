@@ -446,7 +446,7 @@ function App() {
 
       <p className="demo-back-link">
         <a
-          href="https://app.scanupload.net/"
+          href="https://scanupload.net/"
           className="text-blue-600 hover:text-blue-800 underline"
         >
           Back to ScanUpload
