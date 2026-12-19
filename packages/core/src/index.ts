@@ -2,12 +2,16 @@
 export { QrCodeGeneratorCore } from './QrCodeGeneratorCore';
 export type { QrCodeGeneratorCoreOptions, QrCodeGeneratorCoreSetOptions } from './QrCodeGeneratorCore';
 
+// Retry overlay text shared by every UI package
+export { getRetryMessage } from './retryMessages';
+
 // Types
 export type {
     SessionResponse,
     TokenResponse,
     UploadedFile,
     QrCodeGeneratorState,
+    ScanUploadRetryReason,
     ScanUploadFileOrigin,
     ScanUploadEventMap,
     ScanUploadEventName,
@@ -35,7 +39,14 @@ export {
     DEFAULT_DOWNLOAD_RETRY_DELAY_MS,
     MAX_DOWNLOAD_RETRY_DELAY_MS
 } from './toFile';
-export type { ToFileOptions, ToFileRetryInfo, ToFileBuilder, UploadedFileUrlResolver, MaterializedFile } from './toFile';
+export type {
+    ToFileOptions,
+    ToFileRetryInfo,
+    ToFileBuilder,
+    UploadedFileUrlResolver,
+    MaterializedFile,
+    FileDownloadError
+} from './toFile';
 
 // Vendor-neutral fan-out to any file-accepting target.
 export { connectScanUploadFiles } from './fileBridge';
@@ -49,7 +60,7 @@ export type { StorageAdapter } from './storage';
 export { browserStorageAdapter } from './storage';
 
 // API client
-export { postData, ApiError } from './apiClient';
+export { postData, ApiError, NetworkError } from './apiClient';
 
 // Utilities
 export { isNullOrEmpty } from './utilities';

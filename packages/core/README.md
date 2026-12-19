@@ -79,15 +79,31 @@ client-side env file. The browser only needs the client ID.
 interface QrCodeGeneratorState {
   loading: boolean; // true while the session is being created
   isConnected: boolean; // SignalR connection status
-  retry: boolean; // true when the last session create failed
+  retry: boolean; // true when the last session create failed or the session ended
+  retryReason?: ScanUploadRetryReason | null; // why retry is true; null otherwise
   deviceLoginUrl: string; // URL encoded into the QR code
   uploadedFiles: UploadedFile[];
   expiresAt: number | null; // absolute expiry (ms since epoch)
   secondsRemaining: number | null;
-  errorCode: number | null; // 409 (tenant limit) / 429 (rate limit) / null
+  errorCode: number | null; // HTTP status of the last failed session create (409 and 429 are common), or null
   sessionId: string | null; // active session id
 }
 ```
+
+`getRetryMessage(state)` turns `retryReason` into user-facing text, shared by
+every framework widget:
+
+```ts
+import { getRetryMessage } from "@scanupload/qr-code-generator-core";
+
+const message = getRetryMessage(core.getState());
+```
+
+`retryReason` is one of `'too-many-sessions'`, `'rate-limited'`,
+`'origin-not-allowed'`, `'unavailable'`, `'expired'`, `'ended'`,
+`'connection'` or `'unknown'`. A `409` can have several causes (too many active
+sessions, a disallowed origin or scheme, or an inactive tenant), so use
+`retryReason`, not the status alone.
 
 ### `UploadedFile`
 
@@ -132,7 +148,7 @@ off(); // unsubscribe
 
 | Event           | Payload            | Fires when                                                              |
 | --------------- | ------------------ | ----------------------------------------------------------------------- |
-| `file-added`    | `{ file, origin }` | The hub reports a file, or a reconnect resync discovers one             |
+| `file-added`    | `{ file, origin }` | The hub reports a file, or a resync discovers one                       |
 | `file-removed`  | `{ file }`         | A single file is dropped, and other files remain                        |
 | `files-cleared` | `{ files }`        | The list empties — a session reset, the session ending, or a full clear |
 
@@ -142,11 +158,16 @@ empties.
 
 `origin` matters when you forward files somewhere else. `'live'` means the hub
 pushed the file while you were watching; `'restored'` means it was discovered
-during a reconnect resync, so you may want to skip it:
+during a resync (after connecting or reconnecting). A restored file can be one
+this client has never seen, so do not ignore restored files — use `file.id` to
+detect duplicates instead:
 
 ```ts
-core.on("file-added", ({ file, origin }) => {
-  if (origin === "restored") return;
+const seen = new Set<string>();
+
+core.on("file-added", ({ file }) => {
+  if (seen.has(file.id)) return;
+  seen.add(file.id);
   // new file, handle it
 });
 ```
@@ -174,14 +195,25 @@ once attempts are exhausted or on a non-retryable status such as `403`.
 ### Transient 404s are expected
 
 The hub publishes a file's URL when it emits `FileAdded`, and that signal can
-precede the blob becoming readable by up to about a second. An immediate `GET`
-therefore legitimately returns `404 FileUpload.FileNotFound` for a file that is
-perfectly fine.
+precede the blob becoming readable by up to about a second. The phone page also
+announces a file after it is stored, so a longer upload can answer `404`
+throughout the upload. An immediate `GET` therefore legitimately returns
+`404 FileUpload.FileNotFound` for a file that is perfectly fine.
 
 `materializeFile` retries on a backoff schedule (500, 1000, 2000, 4000, 4000 ms
 — about 11.5 s of patience) for `404`, `408`, `423`, `425`, `429`, `5xx` and
 network errors. It never retries `400`, `401` or `403`, which are configuration
-problems. Tune with `maxAttempts` / `retryDelayMs`, and observe with `onRetry`.
+problems. A failed HTTP download carries `status` on its error so callers can
+tell a `404` from other failures. Tune with `maxAttempts` / `retryDelayMs`, and
+observe with `onRetry`.
+
+`connectScanUploadFiles()` goes further: when the attempts run out with a `404`
+and the file's current progress is below 100%, it puts the file in a waiting
+state instead of reporting an error. It downloads the file again with a fresh
+set of attempts when progress reaches 100%. If the progress of a waiting file
+does not change for 60 seconds, it is reported through `onError`, and
+`retryFailed()` can try it again. The first download still starts immediately:
+some clients announce a finished file with an old progress value.
 
 ## Feeding another uploader
 
@@ -257,10 +289,10 @@ which is what the Uppy adapter uses.
 All runtime values are listed below; see the package's `dist/index.d.ts` for the
 full type surface.
 
-- `QrCodeGeneratorCore`, `browserStorageAdapter`
+- `QrCodeGeneratorCore`, `browserStorageAdapter`, `getRetryMessage`
 - `connectScanUploadFiles`, `materializeFile`, `toFile`, `MissingFileUrlError`
 - `triggerBrowserDownload(blob, filename)` — browser-only DOM helper
-- `postData`, `deleteData`, `ApiError`
+- `postData`, `ApiError`, `NetworkError`
 - `isNullOrEmpty`, `debounce`, `debounceAsync`, `isExpired`, `truncateWithDots`
 - `deriveFilename`, `resolveFileIdentity`
 - `isRetryableStatus`, `backoffDelayMs`, `isAbortError`, `toError`, `delay`

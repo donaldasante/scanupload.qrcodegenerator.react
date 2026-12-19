@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import QrcodeVue from 'qrcode.vue';
 import { RotateCw } from '@lucide/vue';
+import { getRetryMessage } from '@scanupload/qr-code-generator-core';
 import type { QrCodeGeneratorCore, ScanUploadFileOrigin, UploadedFile } from '@scanupload/qr-code-generator-core';
 import Logo from './components/Logo.vue';
 import DocumentPreviewer from './components/DocumentPreviewer.vue';
@@ -55,7 +56,8 @@ export interface QrCodeGeneratorProps {
      * Useful for routing files somewhere other than this widget: an uploader, an
      * application-owned list, or analytics. Pair it with `showFilePreviews` set
      * to `false` to render them elsewhere. `origin` is `'restored'` when the file
-     * was found during a reconnect resync rather than pushed live.
+     * was found during a resync; a restored file may be one this client has
+     * never seen, so use `file.id` to detect duplicates.
      */
     onFileAvailable?: (file: UploadedFile, origin: ScanUploadFileOrigin) => void;
     /** Called when the hub drops a single file. Not called for a full clear. */
@@ -105,8 +107,8 @@ const onQrClick = () => {
         </div>
         <div v-if="!state.loading && state.retry" class="sqg-overlay">
             <div class="sqg-error-content">
-                <p class="sqg-error-text">Cannot create session</p>
-                <button class="sqg-retry-btn" @click="() => void retrySession()">
+                <p class="sqg-error-text" role="alert">{{ getRetryMessage(state) }}</p>
+                <button class="sqg-retry-btn" aria-label="Try again" @click="() => void retrySession()">
                     <RotateCw :size="16" />
                 </button>
             </div>

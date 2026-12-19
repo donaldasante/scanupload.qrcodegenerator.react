@@ -124,6 +124,16 @@ export class MissingFileUrlError extends Error {
     }
 }
 
+/**
+ * An error raised by a failed download. `status` is set when the hub answered
+ * with an HTTP status, so callers can tell a 404 from a network failure
+ * without parsing the message.
+ */
+export interface FileDownloadError extends Error {
+    /** HTTP status returned by the hub, when the failure was an HTTP response. */
+    status?: number;
+}
+
 /** Reported before each retry, so callers can surface progress or give up early. */
 export interface ToFileRetryInfo {
     /** Attempt that just failed (1-based). */
@@ -252,10 +262,14 @@ async function attemptDownload(url: string, file: UploadedFile, options: ToFileO
     if (!response.ok) {
         // The URL is included because the usual cause of a failure here is a
         // hub-side URL pointing at the wrong host, route, or file id.
+        const error: FileDownloadError = new Error(
+            `The ScanUpload hub returned HTTP ${response.status} for "${file.name}" (${url}).`
+        );
+        error.status = response.status;
         return {
             kind: 'failed',
             retryable: isRetryableStatus(response.status),
-            error: new Error(`The ScanUpload hub returned HTTP ${response.status} for "${file.name}" (${url}).`)
+            error
         };
     }
 

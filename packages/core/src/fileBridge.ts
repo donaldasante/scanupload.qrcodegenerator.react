@@ -38,12 +38,9 @@ export interface ConnectScanUploadFilesOptions<TTargetId = unknown> {
     /** Replaces the default `new File(...)` construction. */
     buildFile?: ToFileBuilder;
     /**
-     * Veto individual files. The second argument is the origin, so the common
-     * case — "forward live files only, never replay a restored one" — is:
-     *
-     * ```ts
-     * shouldForward: (_file, origin) => origin === 'live'
-     * ```
+     * Veto individual files. The second argument is the origin. A `'restored'`
+     * file can be one this client has never seen, so prefer `file.id` for
+     * duplicate detection over rejecting restored files outright.
      */
     shouldForward?: (file: UploadedFile, origin: ScanUploadFileOrigin) => boolean;
     /** Defaults to `true`. Set `false` to keep target files after a hub removal. */
@@ -68,6 +65,22 @@ export interface ConnectScanUploadFilesOptions<TTargetId = unknown> {
 
 function normalizePositive(value: number | undefined, fallback: number): number {
     return Number.isFinite(value) && (value as number) > 0 ? Math.floor(value as number) : fallback;
+}
+
+/** A waiting file that makes no progress for this long is treated as failed. */
+const WAITING_STALL_MS = 60000;
+
+interface WaitingFile {
+    file: UploadedFile;
+    progress: number | undefined;
+    error: Error;
+    timer: ReturnType<typeof setTimeout> | null;
+}
+
+function getErrorStatus(error: unknown): number | undefined {
+    if (typeof error !== 'object' || error === null) return undefined;
+    const status = (error as { status?: unknown }).status;
+    return typeof status === 'number' ? status : undefined;
 }
 
 /**
@@ -99,6 +112,8 @@ export function connectScanUploadFiles<TTargetId = unknown>(
     const queue = new Map<string, UploadedFile>();
     const downloading = new Map<string, AbortController>();
     const failed = new Map<string, UploadedFile>();
+    /** Files whose URL answered 404 while their upload was still in progress. */
+    const waiting = new Map<string, WaitingFile>();
     /** Origin per file id, recorded from `file-added` so `shouldForward` can see it. */
     const origins = new Map<string, ScanUploadFileOrigin>();
     /** Files `shouldForward` rejected — never re-evaluated. */
@@ -111,7 +126,16 @@ export function connectScanUploadFiles<TTargetId = unknown>(
         queue.has(scanFileId) ||
         downloading.has(scanFileId) ||
         failed.has(scanFileId) ||
+        waiting.has(scanFileId) ||
         skipped.has(scanFileId);
+
+    const clearWaiting = (scanFileId: string): WaitingFile | undefined => {
+        const entry = waiting.get(scanFileId);
+        if (!entry) return undefined;
+        if (entry.timer) clearTimeout(entry.timer);
+        waiting.delete(scanFileId);
+        return entry;
+    };
 
     /** Stops tracking a file, aborting its download if one is in flight. */
     const forget = (scanFileId: string): TTargetId | undefined => {
@@ -119,12 +143,37 @@ export function connectScanUploadFiles<TTargetId = unknown>(
         downloading.delete(scanFileId);
         queue.delete(scanFileId);
         failed.delete(scanFileId);
+        clearWaiting(scanFileId);
         origins.delete(scanFileId);
         skipped.delete(scanFileId);
 
         const targetId = forwarded.get(scanFileId);
         forwarded.delete(scanFileId);
         return targetId;
+    };
+
+    /** Treats a waiting file as failed: called when it stalls or is dismissed. */
+    const failWaitingFile = (scanFileId: string, entry: WaitingFile): void => {
+        if (waiting.get(scanFileId) !== entry) return;
+        waiting.delete(scanFileId);
+        if (entry.timer) clearTimeout(entry.timer);
+        entry.timer = null;
+
+        const current = core.getState().uploadedFiles.find((file) => file.id === scanFileId) ?? entry.file;
+        failed.set(scanFileId, current);
+        options.onError?.(entry.error, current);
+    };
+
+    const resetWaitingTimer = (scanFileId: string, entry: WaitingFile): void => {
+        if (entry.timer) clearTimeout(entry.timer);
+        entry.timer = setTimeout(() => failWaitingFile(scanFileId, entry), WAITING_STALL_MS);
+    };
+
+    const startWaiting = (scanFileId: string, currentFile: UploadedFile, error: Error): void => {
+        const progress = typeof currentFile.progress === 'number' ? currentFile.progress : undefined;
+        const entry: WaitingFile = { file: currentFile, progress, error, timer: null };
+        waiting.set(scanFileId, entry);
+        resetWaitingTimer(scanFileId, entry);
     };
 
     /** Removes and returns the oldest queued file (Map iterates in insertion order). */
@@ -150,7 +199,33 @@ export function connectScanUploadFiles<TTargetId = unknown>(
     const sweep = (): void => {
         if (disconnected) return;
 
-        for (const file of core.getState().uploadedFiles) {
+        const state = core.getState();
+        const filesById = new Map(state.uploadedFiles.map((file) => [file.id, file]));
+
+        // Waiting files: progress reaching 100 means the upload is stored, so
+        // download it again with a full set of attempts. Any progress change
+        // restarts the stall window; no change for 60 s fails the file.
+        for (const [scanFileId, entry] of [...waiting]) {
+            const current = filesById.get(scanFileId);
+            if (!current) {
+                clearWaiting(scanFileId);
+                continue;
+            }
+
+            entry.file = current;
+            const progress = typeof current.progress === 'number' ? current.progress : undefined;
+            if (progress !== undefined && progress >= 100) {
+                clearWaiting(scanFileId);
+                queue.set(scanFileId, current);
+                continue;
+            }
+            if (progress !== entry.progress) {
+                entry.progress = progress;
+                resetWaitingTimer(scanFileId, entry);
+            }
+        }
+
+        for (const file of state.uploadedFiles) {
             if (isTracked(file.id)) continue;
 
             const origin = origins.get(file.id) ?? 'live';
@@ -211,6 +286,23 @@ export function connectScanUploadFiles<TTargetId = unknown>(
             // state change, so leave the file untracked rather than failed.
             if (error instanceof MissingFileUrlError) return;
 
+            // A 404 for a file that is still uploading is not a failure yet:
+            // the hub announces the file before it is stored. Read progress
+            // from the core state because the copy this download started with
+            // may be stale.
+            if (getErrorStatus(error) === 404) {
+                const current = core.getState().uploadedFiles.find((f) => f.id === scanFileId) ?? file;
+                const progress = typeof current.progress === 'number' ? current.progress : undefined;
+                if (progress !== undefined && progress < 100) {
+                    startWaiting(
+                        scanFileId,
+                        current,
+                        toError(error, `Could not download "${file.name}" from ScanUpload.`)
+                    );
+                    return;
+                }
+            }
+
             const failure = toError(error, `Could not download "${file.name}" from ScanUpload.`);
             failed.set(scanFileId, file);
             options.onError?.(failure, file);
@@ -249,6 +341,10 @@ export function connectScanUploadFiles<TTargetId = unknown>(
 
         for (const controller of downloading.values()) controller.abort();
         downloading.clear();
+        for (const entry of waiting.values()) {
+            if (entry.timer) clearTimeout(entry.timer);
+        }
+        waiting.clear();
         queue.clear();
         failed.clear();
         origins.clear();
@@ -297,6 +393,14 @@ export function connectScanUploadFiles<TTargetId = unknown>(
         retryFailed(): void {
             if (disconnected) return;
 
+            // Waiting files are re-queued immediately, with a fresh stall timer
+            // if they end up waiting again.
+            for (const [scanFileId, entry] of [...waiting]) {
+                clearWaiting(scanFileId);
+                const current = core.getState().uploadedFiles.find((f) => f.id === scanFileId) ?? entry.file;
+                queue.set(scanFileId, current);
+            }
+
             for (const [scanFileId, file] of failed) {
                 failed.delete(scanFileId);
                 queue.set(scanFileId, file);
@@ -314,6 +418,10 @@ export function connectScanUploadFiles<TTargetId = unknown>(
 
             for (const controller of downloading.values()) controller.abort();
             downloading.clear();
+            for (const entry of waiting.values()) {
+                if (entry.timer) clearTimeout(entry.timer);
+            }
+            waiting.clear();
             queue.clear();
             failed.clear();
             origins.clear();

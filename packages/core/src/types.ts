@@ -34,10 +34,27 @@ export interface UploadedFile {
     thumbnailBase64?: string;
 }
 
+/**
+ * Why the widget is showing its retry state. `null` when there is nothing to
+ * retry. Optional on the state so hand-written mocks from earlier versions
+ * stay valid.
+ */
+export type ScanUploadRetryReason =
+    | 'too-many-sessions'
+    | 'rate-limited'
+    | 'origin-not-allowed'
+    | 'unavailable'
+    | 'expired'
+    | 'ended'
+    | 'connection'
+    | 'unknown';
+
 export interface QrCodeGeneratorState {
     loading: boolean;
     isConnected: boolean;
     retry: boolean;
+    /** Why `retry` is true. `null` when there is nothing to retry. */
+    retryReason?: ScanUploadRetryReason | null;
     deviceLoginUrl: string;
     uploadedFiles: UploadedFile[];
     /**
@@ -54,7 +71,9 @@ export interface QrCodeGeneratorState {
     secondsRemaining: number | null;
     /**
      * Last HTTP status received while creating a session. Common values:
-     *  - `409` when the tenant reached `MaxActiveSessionsPerTenant`
+     *  - `409` for several causes: too many active sessions, a disallowed
+     *    origin or scheme, or an inactive tenant — use `retryReason` to tell
+     *    them apart
      *  - `429` when the public create-session rate limit is exceeded
      *  - `null` when no error has occurred (or the error was not HTTP-shaped)
      */
@@ -74,9 +93,9 @@ export interface QrCodeGeneratorState {
  *
  * - `live` — the hub pushed it over SignalR while this client was watching.
  * - `restored` — it was discovered while re-syncing a session (a reconnect, or
- *   the first sweep after connecting). Consumers that forward files to an
- *   uploader usually want to ignore these, so a reconnect does not re-upload
- *   everything the session already holds.
+ *   the first sweep after connecting). A restored file may be one this client
+ *   never saw arrive, so consumers that forward files to an uploader must use
+ *   `file.id` to detect duplicates rather than ignoring `restored` outright.
  */
 export type ScanUploadFileOrigin = 'live' | 'restored';
 

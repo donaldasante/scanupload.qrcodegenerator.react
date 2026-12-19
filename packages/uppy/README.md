@@ -128,11 +128,14 @@ the next attempt succeeds. The plugin retries transient statuses (`404`, `408`,
 attempts over roughly 11.5 s by default — and never retries `400`/`401`/`403`,
 which retrying cannot fix.
 
-A tight retry budget silently drops files the hub would have served a moment
-later, so prefer widening `maxDownloadAttempts` over removing the retries. Use
-`onDownloadRetry` to surface attempts in your own UI; otherwise they are visible
-only as 404s in the browser's network panel. Files that still fail are recorded
-and can be re-queued with [`retryFailed()`](#api).
+If the attempts run out with a `404` while the file is still uploading (its
+current progress is below 100%), the plugin does not report an error. It waits
+instead and downloads the file again with a fresh set of attempts when progress
+reaches 100%. Waiting files whose progress does not change for 60 seconds are
+treated as failed. Use `onDownloadRetry` to surface attempts in your own UI;
+otherwise they are visible only as 404s in the browser's network panel. Files
+that still fail are recorded and can be re-queued with
+[`retryFailed()`](#api).
 
 ## Metadata
 

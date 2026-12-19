@@ -54,6 +54,9 @@ stages:
               "Build all packages (core → react → vanilla → vue → angular →
               svelte → uppy → demo-seo)"
 
+          - script: npm test
+            displayName: "Run unit tests"
+
           - script: |
               set -e
 

@@ -135,7 +135,10 @@ export interface ScanUploadPluginOpts<M extends Meta = Meta> extends PluginOpts 
      *
      * Files uploaded from a phone reach the hub faster than it can serve them,
      * so a tight budget here drops files the hub would have served a moment
-     * later; see `downloadRetryDelayMs` for the total window.
+     * later; see `downloadRetryDelayMs` for the total window. When the budget
+     * runs out with a 404 and the file's progress is still below 100%, the
+     * plugin waits for progress to reach 100% and then starts a fresh set of
+     * attempts; a stalled upload fails after 60 seconds without progress.
      */
     maxDownloadAttempts?: number;
     /**

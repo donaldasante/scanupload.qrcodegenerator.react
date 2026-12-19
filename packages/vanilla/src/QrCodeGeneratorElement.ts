@@ -1,5 +1,6 @@
 import {
     QrCodeGeneratorCore,
+    getRetryMessage,
     triggerBrowserDownload,
     type QrCodeGeneratorCoreOptions,
     type QrCodeGeneratorCoreSetOptions,
@@ -78,7 +79,8 @@ export interface QrCodeGeneratorElementOptions extends QrCodeGeneratorCoreOption
      * Useful for routing files somewhere other than this widget: an uploader, an
      * application-owned list, or analytics. Pair it with `showFilePreviews: false`
      * to render them elsewhere. `origin` is `'restored'` when the file was found
-     * during a reconnect resync rather than pushed live.
+     * during a resync; a restored file may be one this client has never seen, so
+     * use `file.id` to detect duplicates.
      */
     onFileAvailable?: (file: UploadedFile, origin: ScanUploadFileOrigin) => void;
     /** Called when the hub drops a single file. Not called for a full clear. */
@@ -122,6 +124,7 @@ export class QrCodeGeneratorElement {
         root: HTMLElement;
         loadingOverlay: HTMLElement;
         errorOverlay: HTMLElement;
+        errorText: HTMLElement;
         headerEl: HTMLElement;
         qrWrapper: HTMLElement;
         qrInner: HTMLElement;
@@ -250,11 +253,16 @@ export class QrCodeGeneratorElement {
         // Error overlay
         const errorOverlay = el('div', 'sqg-overlay');
         errorOverlay.style.display = 'none';
+        const errorContent = el('div', 'sqg-error-content');
+        const errorText = el('p', 'sqg-error-text');
+        errorText.setAttribute('role', 'alert');
         const retryBtn = el('button', 'sqg-retry-btn');
+        retryBtn.setAttribute('aria-label', 'Try again');
         retryBtn.innerHTML = REDO_SVG;
         retryBtn.addEventListener('click', () => this.retrySession());
-        errorOverlay.innerHTML = `<div class="sqg-error-content"><p class="sqg-error-text">Cannot create session</p></div>`;
-        errorOverlay.querySelector('div')!.appendChild(retryBtn);
+        errorContent.appendChild(errorText);
+        errorContent.appendChild(retryBtn);
+        errorOverlay.appendChild(errorContent);
         root.appendChild(errorOverlay);
 
         // Content
@@ -348,6 +356,7 @@ export class QrCodeGeneratorElement {
             root,
             loadingOverlay,
             errorOverlay,
+            errorText,
             headerEl,
             qrWrapper,
             qrInner: qrCode,
@@ -376,9 +385,18 @@ export class QrCodeGeneratorElement {
         const prev = this._prevState;
 
         // Loading overlay
-        if (!prev || prev.loading !== state.loading || prev.retry !== state.retry) {
+        if (
+            !prev ||
+            prev.loading !== state.loading ||
+            prev.retry !== state.retry ||
+            prev.retryReason !== state.retryReason
+        ) {
             this._els.loadingOverlay.style.display = state.loading ? '' : 'none';
-            this._els.errorOverlay.style.display = !state.loading && state.retry ? '' : 'none';
+            const showError = !state.loading && state.retry;
+            this._els.errorOverlay.style.display = showError ? '' : 'none';
+            if (showError) {
+                this._els.errorText.textContent = getRetryMessage(state);
+            }
         }
 
         // QR code

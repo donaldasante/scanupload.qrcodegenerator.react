@@ -1,6 +1,6 @@
 {
   "name": "@scanupload/qr-code-generator-vue",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Vue 3 wrapper for the ScanUpload QR Code Generator — QR code component with real-time file upload previews.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.es.js",
@@ -29,7 +29,7 @@
   },
   "dependencies": {
     "@lucide/vue": "^1.89.0",
-    "@scanupload/qr-code-generator-core": "^0.3.1",
+    "@scanupload/qr-code-generator-core": "^0.3.2",
     "qrcode.vue": "^3.11.1"
   },
   "devDependencies": {

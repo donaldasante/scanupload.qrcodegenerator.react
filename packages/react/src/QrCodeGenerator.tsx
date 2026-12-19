@@ -6,6 +6,7 @@ import { DocumentPreviewer } from "./components/DocumentPreviewer";
 import { FileList } from "./components/FileList";
 import { useQrCodeCore } from "./hooks/useQrCodeCore";
 import { DownloadButton } from "./DownloadButton";
+import { getRetryMessage } from "@scanupload/qr-code-generator-core";
 import type { QrCodeGeneratorCore, ScanUploadFileOrigin, UploadedFile } from "@scanupload/qr-code-generator-core";
 
 export interface QrCodeGeneratorProps {
@@ -58,7 +59,8 @@ export interface QrCodeGeneratorProps {
    * Useful for routing files somewhere other than this widget: an uploader, an
    * application-owned list, or analytics. Pair it with `showFilePreviews={false}`
    * to render them elsewhere. `origin` is `'restored'` when the file was found
-   * during a reconnect resync rather than pushed live.
+   * during a resync; a restored file may be one this client has never seen, so
+   * use `file.id` to detect duplicates.
    */
   onFileAvailable?: (file: UploadedFile, origin: ScanUploadFileOrigin) => void;
   /** Called when the hub drops a single file. Not called for a full clear. */
@@ -107,12 +109,15 @@ export const QrCodeGenerator: React.FC<QrCodeGeneratorProps> = ({
       {!state.loading && state.retry && (
         <div className="sqg-overlay">
           <div className="sqg-error-content">
-            <p className="sqg-error-text">Cannot create session</p>
+            <p className="sqg-error-text" role="alert">
+              {getRetryMessage(state)}
+            </p>
             <button
               onClick={() => {
                 void retrySession();
               }}
               className="sqg-retry-btn"
+              aria-label="Try again"
             >
               <FaRedo />
             </button>

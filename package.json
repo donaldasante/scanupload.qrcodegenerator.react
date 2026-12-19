@@ -23,7 +23,8 @@
     "dev:vue": "npm run dev --workspace=examples/vue-demo",
     "dev:angular": "npm run dev --workspace=examples/angular-demo",
     "dev:svelte": "npm run dev --workspace=examples/svelte-demo",
-    "lint": "eslint packages --report-unused-disable-directives --max-warnings 0"
+    "lint": "eslint packages --report-unused-disable-directives --max-warnings 0",
+    "test": "npm run test --workspace=packages/core"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

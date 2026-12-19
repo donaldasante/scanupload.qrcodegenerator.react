@@ -9,15 +9,15 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@scanupload/qr-code-generator-core": "^0.3.1",
-    "@scanupload/qr-code-generator-uppy": "^0.3.1",
-    "@scanupload/qr-code-generator-vanilla": "^0.3.1",
+    "@scanupload/qr-code-generator-core": "^0.3.2",
+    "@scanupload/qr-code-generator-uppy": "^0.3.2",
+    "@scanupload/qr-code-generator-vanilla": "^0.3.2",
     "@uppy/core": "^6.3.2",
     "@uppy/dashboard": "^6.0.3",
     "@uppy/xhr-upload": "^6.0.1"
   },
   "devDependencies": {
-    "@scanupload/demo-seo": "^0.3.1",
+    "@scanupload/demo-seo": "^0.3.2",
     "typescript": "^5.9.3",
     "vite": "^7.3.8",
     "vite-plugin-mkcert": "^1.17.12"

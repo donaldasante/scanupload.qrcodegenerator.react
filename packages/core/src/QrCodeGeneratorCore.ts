@@ -1,5 +1,5 @@
 import { HubConnection, HubConnectionBuilder, HttpTransportType, LogLevel } from '@microsoft/signalr';
-import { ApiError, postData } from './apiClient';
+import { ApiError, NetworkError, postData } from './apiClient';
 import { isNullOrEmpty } from './utilities';
 import { StorageAdapter, browserStorageAdapter } from './storage';
 import {
@@ -7,6 +7,8 @@ import {
     ScanUploadEventMap,
     ScanUploadEventListener,
     ScanUploadEventName,
+    ScanUploadFileOrigin,
+    ScanUploadRetryReason,
     ScanUploadUnsubscribe,
     SessionResponse,
     UploadedFile
@@ -16,6 +18,7 @@ const INITIAL_STATE: QrCodeGeneratorState = {
     loading: true,
     isConnected: false,
     retry: false,
+    retryReason: null,
     deviceLoginUrl: '',
     uploadedFiles: [],
     expiresAt: null,
@@ -23,6 +26,38 @@ const INITIAL_STATE: QrCodeGeneratorState = {
     errorCode: null,
     sessionId: null
 };
+
+/** Wait before asking the server about a file whose progress reached 100%. */
+const PROGRESS_WATCH_INITIAL_DELAY_MS = 2000;
+/** Extra waits after each miss: 1s, 3s and 8s — four requests at most per id. */
+const PROGRESS_WATCH_RETRY_DELAYS_MS = [1000, 3000, 8000];
+const PROGRESS_WATCH_MAX_ATTEMPTS = 4;
+/** Wait before re-checking finished files that were missing from a non-empty list. */
+const REMOVAL_CHECK_DELAY_MS = 5000;
+
+interface ProgressWatch {
+    /** Sync requests sent for this file so far. */
+    attempt: number;
+    timer: ReturnType<typeof setTimeout> | null;
+}
+
+interface SyncRequest {
+    /** Allow finished files missing from a second non-empty list to be removed. */
+    removalCheck: boolean;
+    /** The answer was discarded because the list was cleared mid-request. */
+    epochRetry?: boolean;
+}
+
+function readProblemTitle(response: unknown): string | undefined {
+    if (typeof response !== 'object' || response === null) return undefined;
+    const title = (response as { title?: unknown }).title;
+    return typeof title === 'string' && title.trim().length > 0 ? title.trim() : undefined;
+}
+
+function isNoHttpAnswerError(error: unknown): boolean {
+    if (error instanceof NetworkError) return true;
+    return typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'AbortError';
+}
 
 export interface QrCodeGeneratorCoreOptions {
     /**
@@ -70,17 +105,51 @@ export class QrCodeGeneratorCore {
      */
     private readonly _eventListeners = new Map<ScanUploadEventName, Set<(event: never) => void>>();
     /**
-     * Marks the next file diff as `restored` rather than `live`. Set by the
-     * reconnect resync, which re-discovers files the client did not see arrive.
+     * Origin for files added by the next `_setState` diff. A sync marks a
+     * file `'live'` when its own progress watch is waiting for it; anything
+     * else a sync discovers is `'restored'`.
      */
-    private _restoring = false;
+    private _pendingFileOrigins = new Map<string, ScanUploadFileOrigin>();
     private _session: SessionResponse | null = null;
     private _sessionPromise: Promise<void> | null = null;
     private _connection: HubConnection | null = null;
     private _abortController: AbortController | null = null;
     private _retryCount = 0;
-    /** 1Hz tick that drives `state.secondsRemaining` from `response.ttlSeconds`. */
+    /** 1Hz tick that drives `state.secondsRemaining` from `state.expiresAt`. */
     private _countdownTimer: ReturnType<typeof setInterval> | null = null;
+    private _countdownListenersAttached = false;
+    /**
+     * File ids removed during this session. A sync answer must not bring them
+     * back; a fresh `FileAdded` for the id clears the mark.
+     */
+    private _removedFileIds = new Set<string>();
+    /**
+     * Incremented whenever the file list is emptied by `FilesCleared` or
+     * `sessionReset`, so an in-flight sync answer is discarded and re-asked.
+     */
+    private _listEpoch = 0;
+    private _queuedSync: SyncRequest | null = null;
+    private _syncPromise: Promise<void> | null = null;
+    /**
+     * Finished local files that were missing from one non-empty server list,
+     * mapped to the time each was first seen missing. A file is removed only
+     * when a re-check sent at least REMOVAL_CHECK_DELAY_MS after that time
+     * returns a non-empty list that still lacks it.
+     */
+    private _removalCandidates = new Map<string, number>();
+    private _removalCheckTimer: ReturnType<typeof setTimeout> | null = null;
+    /** Unknown ids whose live progress reached 100% before `FileAdded` arrived. */
+    private _progressWatches = new Map<string, ProgressWatch>();
+    /** Ids a progress watch was already started for, so repeated 100% events are ignored. */
+    private _progressWatchedFileIds = new Set<string>();
+    private readonly _onVisibilityChange = (): void => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+            this._syncCountdown();
+        }
+    };
+    private readonly _onPageShow = (): void => {
+        this._syncCountdown();
+    };
 
     private readonly _storage: StorageAdapter;
     private sessionUrl: string;
@@ -120,8 +189,10 @@ export class QrCodeGeneratorCore {
      * Subscribes to a file lifecycle event. Returns the unsubscribe function.
      *
      * ```ts
-     * const off = core.on('file-added', ({ file, origin }) => {
-     *     if (origin === 'restored') return; // already handled before the blip
+     * const seen = new Set<string>();
+     * const off = core.on('file-added', ({ file }) => {
+     *     if (seen.has(file.id)) return;
+     *     seen.add(file.id);
      *     console.log(file.name);
      * });
      * ```
@@ -166,7 +237,18 @@ export class QrCodeGeneratorCore {
         }
 
         const connection = await this._createHubConnectionAsync(hubUrl);
-        if (!connection) return;
+        if (!connection) {
+            // Session creation failures already set `retry` and its reason.
+            if (!this._state.retry) {
+                this._setState({
+                    isConnected: false,
+                    loading: false,
+                    retry: true,
+                    retryReason: this._state.retryReason ?? 'connection'
+                });
+            }
+            return;
+        }
 
         try {
             await connection.start();
@@ -177,12 +259,16 @@ export class QrCodeGeneratorCore {
             }
 
             this._connection = connection;
-            this._setState({ isConnected: true, loading: false, retry: false });
+            this._setState({ isConnected: true, loading: false, retry: false, retryReason: null });
             console.log('SignalR Connected successfully');
+            // A first connection (including one that reuses a cached session
+            // on remount) can miss files already stored on the server. Do not
+            // await the sync: a stalled file request must not hold up start.
+            void this._syncSessionFiles();
         } catch (err) {
             if (!signal.aborted) {
                 console.error(err);
-                this._setState({ isConnected: false, loading: false, retry: true });
+                this._setState({ isConnected: false, loading: false, retry: true, retryReason: 'connection' });
             }
         }
     }
@@ -190,6 +276,7 @@ export class QrCodeGeneratorCore {
     dispose(): void {
         this._disposed = true;
         this._stopCountdown();
+        this._clearSyncTracking();
         this._abortController?.abort();
         this._abortController = null;
 
@@ -204,24 +291,46 @@ export class QrCodeGeneratorCore {
     }
 
     async retrySession(): Promise<void> {
+        // Aborted by `dispose()`, so a retry that is still running does not
+        // open a connection for an unmounted widget.
+        const signal = this._abortController?.signal;
+
         // Set loading *before* the teardown so the loading overlay covers
         // the QR area immediately — no flash of an empty/old QR code.
-        this._setState({ loading: true, retry: false, deviceLoginUrl: '' });
+        this._setState({ loading: true, retry: false, retryReason: null, deviceLoginUrl: '' });
         await this._deleteCurrentSession({ keepLoading: true });
 
+        if (signal?.aborted) return;
+
         const connection = await this._getData();
+        if (signal?.aborted) return;
         if (!connection) {
-            this._setState({ isConnected: false, loading: false, retry: true });
+            // `_handleSessionCreateError` already set the reason when the
+            // session request failed; do not overwrite it.
+            this._setState({
+                isConnected: false,
+                loading: false,
+                retry: true,
+                retryReason: this._state.retryReason ?? 'connection'
+            });
             return;
         }
 
         try {
             await connection.start();
+            if (signal?.aborted) {
+                await connection.stop();
+                return;
+            }
             this._connection = connection;
-            this._setState({ isConnected: true, loading: false, retry: false });
+            this._setState({ isConnected: true, loading: false, retry: false, retryReason: null });
+            // Do not await the sync here: expiring with `autoResession` must
+            // not be blocked by a file request that never answers.
+            void this._syncSessionFiles();
         } catch (err) {
+            if (signal?.aborted) return;
             console.error(err);
-            this._setState({ isConnected: false, loading: false, retry: true });
+            this._setState({ isConnected: false, loading: false, retry: true, retryReason: 'connection' });
         }
     }
 
@@ -237,7 +346,7 @@ export class QrCodeGeneratorCore {
 
         if (!this._hasStarted) return;
 
-        this._setState({ loading: true, retry: false });
+        this._setState({ loading: true, retry: false, retryReason: null });
         await this.retrySession();
     }
 
@@ -266,8 +375,8 @@ export class QrCodeGeneratorCore {
      * teardown patch, and the reconnect resync identical semantics.
      */
     private _emitFileEvents(previousFiles: readonly UploadedFile[]): void {
-        const origin = this._restoring ? 'restored' : 'live';
-        this._restoring = false;
+        const pendingOrigins = this._pendingFileOrigins;
+        this._pendingFileOrigins = new Map();
 
         const currentFiles = this._state.uploadedFiles;
         // Reference equality is exact here: a patch that does not carry an
@@ -277,6 +386,10 @@ export class QrCodeGeneratorCore {
         const previousIds = new Set(previousFiles.map((file) => file.id));
         for (const file of currentFiles) {
             if (!previousIds.has(file.id)) {
+                // A live push is `live`; a sync marks each file it discovers
+                // explicitly (`live` only when its own progress watch is
+                // waiting, otherwise `restored`).
+                const origin = pendingOrigins.get(file.id) ?? 'live';
                 this._emitEvent('file-added', { file, origin });
             }
         }
@@ -323,6 +436,16 @@ export class QrCodeGeneratorCore {
         // `sessionId` to the SignalR `negotiate` call.
         if (this._session && !this._isSessionExpired()) return;
 
+        // The cached session has expired (for example a remount after
+        // `dispose()`). Drop it before fetching, so a failed create cannot
+        // fall back to connecting with the stale session and overwrite the
+        // real failure reason.
+        if (this._session) {
+            this._session = null;
+            this._stopCountdown();
+            this._setState({ deviceLoginUrl: '', sessionId: null, expiresAt: null, secondsRemaining: null });
+        }
+
         // A session request is already in flight (e.g. a remount fired `start()`
         // again before the first request resolved). Reuse it instead of issuing a
         // duplicate request.
@@ -353,14 +476,24 @@ export class QrCodeGeneratorCore {
             // can scope audit / rate-limits per tenant/Keycloak client.
             const body = this.clientId ? { clientId: this.clientId } : undefined;
             const response = await postData<SessionResponse>(this.sessionUrl, body, { timeout: 300000 });
+            // Throws when the answer is not a session (for example an HTML
+            // page sent with a 200), so it must run before anything is cached.
+            const deviceLoginUrl = this._buildDeviceLoginUrl(response);
             this._session = response;
             this._setState({
                 sessionId: response.sessionId,
-                deviceLoginUrl: this._buildDeviceLoginUrl(response),
-                expiresAt: Date.now() + response.ttlSeconds * 1000
+                deviceLoginUrl,
+                expiresAt: Date.now() + response.ttlSeconds * 1000,
+                retry: false,
+                retryReason: null
             });
-            this._startCountdown(response.ttlSeconds);
+            // `dispose()` ran while the request was in flight: keep the session
+            // so a remount reuses it instead of taking another slot, but do not
+            // start timers or page listeners for a widget nobody is showing.
+            // `start()` resumes the countdown.
+            if (!this._disposed) this._startCountdown(response.ttlSeconds);
         } catch (error) {
+            if (this._disposed) return;
             console.error('Error fetching session information:', error);
             this._handleSessionCreateError(error);
         }
@@ -368,20 +501,53 @@ export class QrCodeGeneratorCore {
 
     /**
      * Translate errors from the session-create endpoint into state updates the
-     * UI can react to:
-     *  - 409 → the tenant reached `MaxActiveSessionsPerTenant`; the UI should
-     *          show a tenant-limit message alongside the existing retry CTA.
-     *  - 429 → the per-origin create-session rate limit was hit (default
-     *          10 req/min/Origin+IP). The UI can prompt the user to wait and
-     *          retry. Refresh cycles through `retrySession()`.
-     *  - any other failure leaves `retry: true` and clears `errorCode`.
+     * UI can react to. The specific cause comes from the RFC 7807 `title`
+     * rather than the status alone: 409 covers several different failures.
      */
     private _handleSessionCreateError(error: unknown): void {
         if (error instanceof ApiError) {
-            this._setState({ retry: true, loading: false, errorCode: error.status });
+            this._setState({
+                retry: true,
+                loading: false,
+                errorCode: error.status,
+                retryReason: this._classifySessionCreateError(error)
+            });
             return;
         }
-        this._setState({ retry: true, loading: false, errorCode: null });
+        if (isNoHttpAnswerError(error)) {
+            this._setState({ retry: true, loading: false, errorCode: null, retryReason: 'connection' });
+            return;
+        }
+        // An HTTP answer arrived but could not be used (for example a 200
+        // with an unreadable body): that is `unknown`, not a connection error.
+        this._setState({ retry: true, loading: false, errorCode: null, retryReason: 'unknown' });
+    }
+
+    private _classifySessionCreateError(error: ApiError): ScanUploadRetryReason {
+        const title = readProblemTitle(error.response);
+
+        if (error.status === 429) return 'rate-limited';
+
+        if (error.status === 409) {
+            if (!title || title === 'UploadSession.TooManyActiveSessions') return 'too-many-sessions';
+            if (title === 'UploadSession.DnsNotAllowed' || title === 'UploadSession.OriginSchemeNotAllowed') {
+                return 'origin-not-allowed';
+            }
+            if (title === 'UploadSession.TenantNotActive') return 'unavailable';
+            return 'unknown';
+        }
+
+        if (error.status === 400) {
+            if (title === 'UploadSession.InvalidOrigin') return 'origin-not-allowed';
+            if (title === 'UploadSession.MissingClientId') return 'unavailable';
+            return 'unknown';
+        }
+
+        if (error.status === 404) {
+            return title === 'UploadSession.TenantNotFound' ? 'unavailable' : 'unknown';
+        }
+
+        return 'unknown';
     }
 
     private async _getHubUrlAsync(): Promise<string> {
@@ -466,8 +632,11 @@ export class QrCodeGeneratorCore {
      * the POST lands, so leaving it out meant sessions lingered server-
      * side until either a manual retry or an out-of-band cleanup ran.
      */
-    private async _deleteCurrentSession(options: { setRetry?: boolean; keepLoading?: boolean } = {}): Promise<void> {
+    private async _deleteCurrentSession(
+        options: { setRetry?: boolean; keepLoading?: boolean; retryReason?: ScanUploadRetryReason } = {}
+    ): Promise<void> {
         this._stopCountdown();
+        this._clearSyncTracking();
 
         // Capture `sessionId` BEFORE we null `this._session` below. A second
         // concurrent `_deleteCurrentSession()` triggered by a user click or
@@ -486,6 +655,7 @@ export class QrCodeGeneratorCore {
         if (!options.keepLoading) {
             patch.loading = false;
             patch.retry = options.setRetry ?? false;
+            patch.retryReason = patch.retry ? (options.retryReason ?? 'unknown') : null;
         }
 
         this._setState(patch);
@@ -556,54 +726,103 @@ export class QrCodeGeneratorCore {
      */
     private _startCountdown(ttlSeconds: number): void {
         this._stopCountdown();
-        let remaining = Math.max(0, Math.ceil(ttlSeconds));
-        this._setState({ secondsRemaining: remaining });
-        this._countdownTimer = setInterval(() => {
-            remaining -= 1;
-            if (remaining > 0) {
+        // `expiresAt` is already set when the countdown restarts on remount;
+        // only fall back to the ttl when it is missing.
+        const expiresAt =
+            typeof this._state.expiresAt === 'number'
+                ? this._state.expiresAt
+                : Date.now() + Math.max(0, ttlSeconds) * 1000;
+        this._setState({ secondsRemaining: Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000)) });
+        this._attachCountdownListeners();
+        this._countdownTimer = setInterval(() => this._syncCountdown(), 1000);
+    }
+
+    /** Recomputes the remaining time from the absolute expiry. */
+    private _syncCountdown(): void {
+        if (this._countdownTimer === null) return;
+
+        const expiresAt = this._state.expiresAt;
+        if (typeof expiresAt !== 'number') return;
+
+        // Always measure against `Date.now()`: browsers throttle timers in
+        // background tabs and stop them while the computer sleeps, and
+        // `performance.now()` can stop during sleep too.
+        const remaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+        if (remaining > 0) {
+            if (this._state.secondsRemaining !== remaining) {
                 this._setState({ secondsRemaining: remaining });
-                return;
             }
+            return;
+        }
 
-            this._stopCountdown();
+        this._handleCountdownExpired();
+    }
+
+    /** The single place that reacts to zero remaining time. */
+    private _handleCountdownExpired(): void {
+        this._stopCountdown();
+        if (this._state.secondsRemaining !== 0) {
             this._setState({ secondsRemaining: 0 });
+        }
 
-            if (this._disposed) return;
+        if (this._disposed) return;
 
-            if (!this._autoResession) {
-                // Legacy behaviour: surface the retry overlay and wait for
-                // the user to click Reload. The cached `_session` is
-                // cleared inside `_deleteCurrentSession`.
-                void this._deleteCurrentSession({ setRetry: true });
-                return;
+        if (!this._autoResession) {
+            // Legacy behaviour: surface the retry overlay and wait for
+            // the user to click Reload. The cached `_session` is
+            // cleared inside `_deleteCurrentSession`.
+            void this._deleteCurrentSession({ setRetry: true, retryReason: 'expired' });
+            return;
+        }
+
+        // Auto-resession: tear down the dead SignalR channel, POST
+        // `/disconnect` so the server-side slot releases, then POST
+        // `/session` for a fresh session and reconnect.
+        //
+        // `_deleteCurrentSession` clears `_session` synchronously, so a
+        // concurrent manual `retrySession()` will see `null` and skip
+        // its own duplicate POST. The single-flight guard below
+        // additionally prevents a race where the timer fires *and* the
+        // user clicks Reload in the same tick.
+        if (this._autoResessionInFlight) return;
+        this._autoResessionInFlight = true;
+        void (async () => {
+            try {
+                await this._deleteCurrentSession({ keepLoading: true });
+                if (this._disposed) return;
+                await this.retrySession();
+            } finally {
+                this._autoResessionInFlight = false;
             }
+        })();
+    }
 
-            // Auto-resession: tear down the dead SignalR channel, POST
-            // `/disconnect` so the server-side slot releases, then POST
-            // `/session` for a fresh session and reconnect.
-            //
-            // `_deleteCurrentSession` clears `_session` synchronously, so a
-            // concurrent manual `retrySession()` will see `null` and skip
-            // its own duplicate POST. The single-flight guard below
-            // additionally prevents a race where the timer fires *and* the
-            // user clicks Reload in the same tick.
-            if (this._autoResessionInFlight) return;
-            this._autoResessionInFlight = true;
-            void (async () => {
-                try {
-                    await this._deleteCurrentSession({ keepLoading: true });
-                    await this.retrySession();
-                } finally {
-                    this._autoResessionInFlight = false;
-                }
-            })();
-        }, 1000);
+    private _attachCountdownListeners(): void {
+        if (this._countdownListenersAttached) return;
+
+        if (typeof document !== 'undefined') {
+            document.addEventListener('visibilitychange', this._onVisibilityChange);
+            this._countdownListenersAttached = true;
+        }
+        if (typeof window !== 'undefined') {
+            window.addEventListener('pageshow', this._onPageShow);
+            this._countdownListenersAttached = true;
+        }
     }
 
     private _stopCountdown(): void {
         if (this._countdownTimer) {
             clearInterval(this._countdownTimer);
             this._countdownTimer = null;
+        }
+        if (this._countdownListenersAttached) {
+            if (typeof document !== 'undefined') {
+                document.removeEventListener('visibilitychange', this._onVisibilityChange);
+            }
+            if (typeof window !== 'undefined') {
+                window.removeEventListener('pageshow', this._onPageShow);
+            }
+            this._countdownListenersAttached = false;
         }
     }
 
@@ -653,12 +872,24 @@ export class QrCodeGeneratorCore {
                 .build();
 
             connection.on('FileAdded', (message: UploadedFile) => {
+                // A re-add of a previously removed id makes it live again.
+                this._removedFileIds.delete(message.id);
+                this._removalCandidates.delete(message.id);
+                this._progressWatchedFileIds.delete(message.id);
+                this._clearProgressWatch(message.id);
+
                 const current = this._state.uploadedFiles;
                 if (current.some((f) => f.id === message.id)) return;
                 this._setState({ uploadedFiles: [...current, message] });
             });
 
             connection.on('FileRemoved', (message: UploadedFile) => {
+                // Remember the removal so a sync answer built before this
+                // event cannot bring the file back.
+                this._removedFileIds.add(message.id);
+                this._removalCandidates.delete(message.id);
+                this._clearProgressWatch(message.id);
+
                 const current = this._state.uploadedFiles;
                 if (!current.some((f) => f.id === message.id)) return;
                 this._setState({
@@ -667,9 +898,20 @@ export class QrCodeGeneratorCore {
             });
 
             connection.on('FileProgress', (fileId: string, progress: number) => {
-                this._setState({
-                    uploadedFiles: this._state.uploadedFiles.map((file) => (file.id === fileId ? { ...file, progress } : file))
-                });
+                const current = this._state.uploadedFiles;
+                if (current.some((f) => f.id === fileId)) {
+                    this._setState({
+                        uploadedFiles: current.map((file) => (file.id === fileId ? { ...file, progress } : file))
+                    });
+                    return;
+                }
+
+                // Below 100% an unknown id has no name or metadata to show;
+                // wait for `FileAdded`. At 100% the announcement may have been
+                // lost, so watch for the file and fetch it if it never lands.
+                if (progress >= 100) {
+                    this._watchUnknownFinishedFile(fileId);
+                }
             });
 
             connection.on('fileSendImageResized', (fileId: string, thumbnailBase64: string) => {
@@ -679,7 +921,7 @@ export class QrCodeGeneratorCore {
             });
 
             connection.on('FilesCleared', () => {
-                this._setState({ uploadedFiles: [] });
+                this._handleListCleared();
             });
 
             connection.on('sessionDisconnected', () => {
@@ -689,11 +931,11 @@ export class QrCodeGeneratorCore {
                 // as a manual retry), and surface the existing retry
                 // overlay (Logo goes red, dead QR is replaced by
                 // "Reload").
-                void this._deleteCurrentSession({ setRetry: true });
+                void this._deleteCurrentSession({ setRetry: true, retryReason: 'ended' });
             });
 
             connection.on('sessionReset', () => {
-                this._setState({ uploadedFiles: [] });
+                this._handleListCleared();
             });
 
             connection.onreconnecting((error) => {
@@ -713,30 +955,11 @@ export class QrCodeGeneratorCore {
                 if (this._connection !== connection || !this._session) return;
 
                 console.log('Connection re-established:', connectionId);
-                try {
-                    const files = (await connection?.invoke<UploadedFile[]>('GetSessionFiles', this._session?.sessionId)) ?? [];
-                    if (this._connection !== connection || !this._session) return;
-
-                    const prevMap = new Map(this._state.uploadedFiles.map((f) => [f.id, f]));
-                    const merged = files.map((serverFile) => {
-                        const existing = prevMap.get(serverFile.id);
-                        return existing
-                            ? {
-                                  ...serverFile,
-                                  thumbnailBase64: existing.thumbnailBase64 ?? serverFile.thumbnailBase64
-                              }
-                            : serverFile;
-                    });
-                    // Files that appear here were not pushed to this client, so
-                    // they are reported as `restored` — a consumer forwarding to
-                    // an uploader can choose to skip them.
-                    this._restoring = true;
-                    this._setState({ uploadedFiles: merged });
-                } catch (err) {
-                    console.error('Failed to resync files after reconnect:', err);
-                }
-                this._setState({ isConnected: true, loading: false, retry: false });
+                // Mark connected before syncing so a slow or failed request
+                // never leaves the widget showing "disconnected".
+                this._setState({ isConnected: true, loading: false, retry: false, retryReason: null });
                 this._retryCount = 0;
+                await this._syncSessionFiles();
             });
 
             connection.onclose((error) => {
@@ -752,9 +975,305 @@ export class QrCodeGeneratorCore {
             connection.keepAliveIntervalInMilliseconds = 15000;
         } catch (error) {
             console.error('SignalR Connection failed:', error);
-            this._setState({ loading: false, retry: true });
+            this._setState({ loading: false, retry: true, retryReason: 'connection' });
         }
 
         return connection;
+    }
+
+    // ─── Session file resync ───────────────────────────────────────────────────
+
+    /**
+     * Fetches the server's file list and merges it into the local one.
+     *
+     * Resyncs run one at a time; a request that arrives while one is running
+     * queues a single extra run with its flags merged.
+     */
+    private _syncSessionFiles(options: { removalCheck?: boolean } = {}): Promise<void> {
+        const request: SyncRequest = {
+            removalCheck: Boolean(options.removalCheck)
+        };
+
+        if (this._syncPromise) {
+            this._queueSync(request);
+            return this._syncPromise;
+        }
+
+        const promise = this._runSyncQueue(request).finally(() => {
+            // A teardown may have abandoned this promise for a new session.
+            if (this._syncPromise === promise) this._syncPromise = null;
+        });
+        this._syncPromise = promise;
+        return promise;
+    }
+
+    private _queueSync(request: SyncRequest): void {
+        const queued = this._queuedSync;
+        this._queuedSync = {
+            removalCheck: (queued?.removalCheck ?? false) || request.removalCheck,
+            epochRetry: (queued?.epochRetry ?? false) || Boolean(request.epochRetry)
+        };
+    }
+
+    private async _runSyncQueue(first: SyncRequest): Promise<void> {
+        let request: SyncRequest | null = first;
+        while (request) {
+            try {
+                await this._runSync(request);
+            } catch (err) {
+                // Callers do not await the sync, so an error thrown by a
+                // `subscribe` listener must not become an unhandled rejection
+                // or stop a queued sync from running.
+                console.error('Session file sync failed:', err);
+            }
+            request = this._queuedSync;
+            this._queuedSync = null;
+        }
+    }
+
+    private async _runSync(request: SyncRequest): Promise<void> {
+        if (this._disposed) return;
+        const connection = this._connection;
+        const session = this._session;
+        if (!connection || !session) return;
+
+        const epochAtStart = this._listEpoch;
+        const sentAt = Date.now();
+        let files: UploadedFile[];
+        try {
+            files = (await connection.invoke<UploadedFile[]>('GetSessionFiles', session.sessionId)) ?? [];
+        } catch (err) {
+            // Keep the local list: an empty answer is indistinguishable from
+            // a failed lookup, and a rejection leaves the files untouched.
+            console.error('Failed to resync session files:', err);
+            return;
+        }
+
+        // Ignore an answer for a connection or session that has since been
+        // replaced (retrySession), or after dispose.
+        if (this._disposed || this._connection !== connection || this._session !== session) return;
+
+        if (this._listEpoch !== epochAtStart) {
+            // FilesCleared or sessionReset arrived while the request ran.
+            // Discard this answer and ask once more.
+            if (!request.epochRetry) {
+                this._queueSync({ ...request, removalCheck: false, epochRetry: true });
+            }
+            return;
+        }
+
+        this._applyServerFiles(files, request, sentAt);
+    }
+
+    private _applyServerFiles(serverFiles: readonly UploadedFile[], request: SyncRequest, sentAt: number): void {
+        // Read the local list now, when the answer arrives — live events may
+        // have changed it while the request was in flight.
+        const now = Date.now();
+        const local = this._state.uploadedFiles;
+        const serverList = serverFiles.filter((file) => !this._removedFileIds.has(file.id));
+        const serverMap = new Map(serverList.map((file) => [file.id, file]));
+        const localIds = new Set(local.map((file) => file.id));
+
+        const merged: UploadedFile[] = [];
+        const appended: UploadedFile[] = [];
+
+        for (const existing of local) {
+            const serverFile = serverMap.get(existing.id);
+            if (serverFile) {
+                merged.push({
+                    ...serverFile,
+                    progress: 100,
+                    status: 'success',
+                    thumbnailBase64: existing.thumbnailBase64 ?? serverFile.thumbnailBase64
+                });
+                this._removalCandidates.delete(existing.id);
+                continue;
+            }
+
+            // A file still uploading is never in the server list. Keep it
+            // exactly as it is so its live progress can continue.
+            if (existing.progress < 100) {
+                merged.push(existing);
+                continue;
+            }
+
+            // W-2: an empty answer can also mean the lookup failed, so it
+            // never removes anything. A finished file missing from a non-empty
+            // list is kept and re-checked after 5 seconds; only a second
+            // non-empty list that still lacks it confirms the removal.
+            //
+            // Accepted limit: a deleted file that was the only one in the
+            // session (or an unfinished file cancelled during a disconnect)
+            // stays listed until the session ends, because neither is proven
+            // removed. Showing a deleted file is less harmful than hiding a
+            // real one.
+            const firstMissingAt = this._removalCandidates.get(existing.id);
+            if (serverList.length === 0) {
+                this._removalCandidates.delete(existing.id);
+            } else if (
+                // Measured from when the request was sent: a slow answer
+                // describes the server as it was then, not as it is now.
+                request.removalCheck &&
+                firstMissingAt !== undefined &&
+                sentAt - firstMissingAt >= REMOVAL_CHECK_DELAY_MS
+            ) {
+                this._removalCandidates.delete(existing.id);
+                continue;
+            } else if (firstMissingAt === undefined) {
+                this._removalCandidates.set(existing.id, now);
+            }
+            merged.push(existing);
+        }
+
+        for (const serverFile of serverList) {
+            if (localIds.has(serverFile.id)) continue;
+            // Keep the local file order and add new files at the end.
+            appended.push({ ...serverFile, progress: 100, status: 'success' });
+            this._removalCandidates.delete(serverFile.id);
+        }
+
+        const next = [...merged, ...appended];
+        const changed =
+            next.length !== local.length ||
+            next.some((file, index) => file !== local[index]);
+
+        if (changed) {
+            // A file whose own live progress reached 100% is `live` while its
+            // progress watch is still waiting; anything else a sync discovers
+            // (including by a follow-up re-check) is `restored`.
+            for (const file of appended) {
+                this._pendingFileOrigins.set(
+                    file.id,
+                    this._progressWatches.has(file.id) ? 'live' : 'restored'
+                );
+            }
+            this._setState({ uploadedFiles: next });
+        }
+
+        this._scheduleRemovalCheckIfNeeded();
+    }
+
+    private _scheduleRemovalCheckIfNeeded(): void {
+        if (this._disposed) return;
+        if (this._removalCandidates.size === 0) {
+            if (this._removalCheckTimer) {
+                clearTimeout(this._removalCheckTimer);
+                this._removalCheckTimer = null;
+            }
+            return;
+        }
+        if (this._removalCheckTimer) return;
+
+        // Each file gets its own full wait: schedule for the earliest deadline.
+        let earliestDueAt = Number.POSITIVE_INFINITY;
+        for (const firstMissingAt of this._removalCandidates.values()) {
+            earliestDueAt = Math.min(earliestDueAt, firstMissingAt + REMOVAL_CHECK_DELAY_MS);
+        }
+        const delay = Math.max(0, earliestDueAt - Date.now());
+        this._removalCheckTimer = setTimeout(() => {
+            this._removalCheckTimer = null;
+            if (this._disposed) return;
+            const now = Date.now();
+            let hasDueCandidate = false;
+            for (const firstMissingAt of this._removalCandidates.values()) {
+                if (now - firstMissingAt >= REMOVAL_CHECK_DELAY_MS) {
+                    hasDueCandidate = true;
+                    break;
+                }
+            }
+            if (hasDueCandidate) {
+                void this._syncSessionFiles({ removalCheck: true });
+            } else {
+                // The due file was resolved; wait for the next candidate.
+                this._scheduleRemovalCheckIfNeeded();
+            }
+        }, delay);
+    }
+
+    private _clearRemovalCheck(): void {
+        if (this._removalCheckTimer) {
+            clearTimeout(this._removalCheckTimer);
+            this._removalCheckTimer = null;
+        }
+        this._removalCandidates.clear();
+    }
+
+    private _handleListCleared(): void {
+        // Remember the cleared ids so an older in-flight answer cannot bring
+        // them back, and bump the epoch so that answer is discarded anyway.
+        for (const file of this._state.uploadedFiles) {
+            this._removedFileIds.add(file.id);
+        }
+        this._listEpoch += 1;
+        this._clearRemovalCheck();
+        this._clearProgressWatches();
+        this._setState({ uploadedFiles: [] });
+    }
+
+    private _watchUnknownFinishedFile(fileId: string): void {
+        if (this._removedFileIds.has(fileId) || this._progressWatchedFileIds.has(fileId)) return;
+        if (this._state.uploadedFiles.some((file) => file.id === fileId)) return;
+
+        this._progressWatchedFileIds.add(fileId);
+        const watch: ProgressWatch = { attempt: 0, timer: null };
+        this._progressWatches.set(fileId, watch);
+        watch.timer = setTimeout(() => this._onProgressWatchTimer(fileId), PROGRESS_WATCH_INITIAL_DELAY_MS);
+    }
+
+    private _onProgressWatchTimer(fileId: string): void {
+        const watch = this._progressWatches.get(fileId);
+        if (!watch) return;
+        watch.timer = null;
+
+        if (this._isFileKnownOrRemoved(fileId)) {
+            this._progressWatches.delete(fileId);
+            return;
+        }
+
+        watch.attempt += 1;
+        void this._syncSessionFiles().then(() => {
+            if (this._progressWatches.get(fileId) !== watch) return;
+            if (this._isFileKnownOrRemoved(fileId) || watch.attempt >= PROGRESS_WATCH_MAX_ATTEMPTS) {
+                this._progressWatches.delete(fileId);
+                return;
+            }
+
+            const delay =
+                PROGRESS_WATCH_RETRY_DELAYS_MS[watch.attempt - 1] ??
+                PROGRESS_WATCH_RETRY_DELAYS_MS[PROGRESS_WATCH_RETRY_DELAYS_MS.length - 1];
+            watch.timer = setTimeout(() => this._onProgressWatchTimer(fileId), delay);
+        });
+    }
+
+    private _isFileKnownOrRemoved(fileId: string): boolean {
+        return this._state.uploadedFiles.some((file) => file.id === fileId) || this._removedFileIds.has(fileId);
+    }
+
+    private _clearProgressWatch(fileId: string): void {
+        const watch = this._progressWatches.get(fileId);
+        if (!watch) return;
+        if (watch.timer) clearTimeout(watch.timer);
+        this._progressWatches.delete(fileId);
+    }
+
+    private _clearProgressWatches(): void {
+        for (const watch of this._progressWatches.values()) {
+            if (watch.timer) clearTimeout(watch.timer);
+        }
+        this._progressWatches.clear();
+    }
+
+    private _clearSyncTracking(): void {
+        this._removedFileIds.clear();
+        this._listEpoch = 0;
+        this._queuedSync = null;
+        // Abandon any in-flight request: its answer belongs to the previous
+        // connection/session and is ignored by the identity checks, so a new
+        // session must not wait behind it.
+        this._syncPromise = null;
+        this._pendingFileOrigins.clear();
+        this._progressWatchedFileIds.clear();
+        this._clearRemovalCheck();
+        this._clearProgressWatches();
     }
 }

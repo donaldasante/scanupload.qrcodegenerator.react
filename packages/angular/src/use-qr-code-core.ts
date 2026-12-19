@@ -18,8 +18,9 @@ export interface UseQrCodeCoreOptions {
      * Called for every file the hub is holding for this session, including
      * files that were already there when this client connected.
      *
-     * `origin` is `'restored'` when the file was discovered during a reconnect
-     * resync rather than pushed live, so you can avoid re-processing it.
+     * `origin` is `'restored'` when the file was discovered during a resync.
+     * A restored file can be new to this client, so use `file.id` to detect
+     * duplicates rather than skipping restored files outright.
      */
     onFileAvailable?: (file: UploadedFile, origin: ScanUploadFileOrigin) => void;
     /** Called when the hub drops a single file. Not called for a full clear. */

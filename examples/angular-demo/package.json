@@ -14,9 +14,9 @@
     "@angular/core": "^20.3.36",
     "@angular/forms": "^20.3.36",
     "@angular/platform-browser": "^20.3.36",
-    "@scanupload/qr-code-generator-core": "^0.3.1",
-    "@scanupload/qr-code-generator-angular": "^0.3.1",
-    "@scanupload/qr-code-generator-uppy": "^0.3.1",
+    "@scanupload/qr-code-generator-core": "^0.3.2",
+    "@scanupload/qr-code-generator-angular": "^0.3.2",
+    "@scanupload/qr-code-generator-uppy": "^0.3.2",
     "@uppy/core": "^6.3.2",
     "@uppy/dashboard": "^6.0.3",
     "@uppy/xhr-upload": "^6.0.1",
@@ -25,7 +25,7 @@
     "zone.js": "^0.15.1"
   },
   "devDependencies": {
-    "@scanupload/demo-seo": "^0.3.1",
+    "@scanupload/demo-seo": "^0.3.2",
     "@analogjs/vite-plugin-angular": "^2.9.8",
     "@angular/build": "^20.3.43",
     "@angular/compiler-cli": "^20.3.36",

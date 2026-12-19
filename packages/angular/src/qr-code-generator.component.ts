@@ -11,6 +11,7 @@ import {
     SimpleChanges
 } from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
+import { getRetryMessage } from '@scanupload/qr-code-generator-core';
 import type { QrCodeGeneratorCore, ScanUploadFileOrigin, UploadedFile } from '@scanupload/qr-code-generator-core';
 import { LogoComponent } from './components/logo.component';
 import { DocumentPreviewerComponent } from './components/document-previewer.component';
@@ -41,8 +42,8 @@ export type QrCodeSize = 'small' | 'medium' | 'large' | 'xlarge';
             @if (controller && !controller.state().loading && controller.state().retry) {
                 <div class="sqg-overlay">
                     <div class="sqg-error-content">
-                        <p class="sqg-error-text">Cannot create session</p>
-                        <button class="sqg-retry-btn" [innerHTML]="redoIcon" (click)="retry()"></button>
+                        <p class="sqg-error-text" role="alert">{{ getRetryMessage(controller.state()) }}</p>
+                        <button class="sqg-retry-btn" aria-label="Try again" [innerHTML]="redoIcon" (click)="retry()"></button>
                     </div>
                 </div>
             }
@@ -132,7 +133,8 @@ export class QrCodeGeneratorComponent implements OnInit, OnChanges, OnDestroy {
      * Useful for routing files somewhere other than this widget: an uploader, an
      * application-owned list, or analytics. Pair it with `showFilePreviews` set
      * to `false` to render them elsewhere. `origin` is `'restored'` when the file
-     * was found during a reconnect resync rather than pushed live.
+     * was found during a resync; a restored file may be one this client has
+     * never seen, so use `file.id` to detect duplicates.
      */
     @Input() onFileAvailable?: (file: UploadedFile, origin: ScanUploadFileOrigin) => void;
     /** Called when the hub drops a single file. Not called for a full clear. */
@@ -143,6 +145,7 @@ export class QrCodeGeneratorComponent implements OnInit, OnChanges, OnDestroy {
     protected controller?: QrCodeCoreController;
     protected readonly qrSvg = signal<SafeHtml>('');
     protected readonly redoIcon: SafeHtml;
+    protected readonly getRetryMessage = getRetryMessage;
 
     constructor(
         private readonly sanitizer: DomSanitizer,

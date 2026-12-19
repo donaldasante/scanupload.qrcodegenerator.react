@@ -75,13 +75,23 @@
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: center;
     text-align: center;
-    margin-top: 1.25rem;
     gap: 0.5rem;
+    /* Long messages wrap inside the overlay instead of overflowing the
+       widget at any size, including the 80px `small` QR. */
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 22rem;
+    padding: 0 0.75rem;
 }
 .sqg-error-text {
     color: var(--sqg-text);
     font-size: 0.75rem;
+    line-height: 1.35;
+    margin: 0;
+    text-align: center;
+    overflow-wrap: anywhere;
 }
 .sqg-retry-btn {
     background: var(--sqg-retry-bg);
