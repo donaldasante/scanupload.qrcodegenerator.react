@@ -103,7 +103,7 @@ custom loader for an uploader with no adapter is therefore about ten lines.
 | `clientId`               | `string`                                     | `undefined`                        | Tenant / Keycloak `client_id` sent with the session request.            |
 | `autoResession`          | `boolean`                                    | `false`                            | Replace the session automatically when its TTL elapses.                 |
 | `storage`                | `StorageAdapter`                             | browser `localStorage`             | Session cache adapter supplied to the core.                             |
-| `fetchOptions`           | `RequestInit` (without `signal`)             | `{ credentials: 'include' }`       | Passed to every file download.                                          |
+| `fetchOptions`           | `RequestInit` (without `signal`)             | `{ credentials: 'same-origin' }`   | Passed to every file download.                                          |
 | `resolveUrl`             | `(file, state) => string \| Promise<string>` | `file.url`                         | Customise how a file's download URL is resolved (signed URLs, proxies). |
 | `shouldForward`          | `(file, state) => boolean`                   | forward all                        | Skip specific hub files.                                                |
 | `buildMeta`              | `(file, state) => object`                    | —                                  | Add extra Uppy metadata per file.                                       |
@@ -224,10 +224,11 @@ re-fetch on every state change.
   and then uploads it to your backend. This is fine for phone photos; for very
   large files consider a server-to-server transfer instead.
 - **CORS.** The `UploadedFile.url` must be fetchable from your page.
-  Cross-origin plus `credentials: 'include'` requires the hub to answer with an
-  explicit `Access-Control-Allow-Origin` (never `*`) and
-  `Access-Control-Allow-Credentials: true`, or use signed URLs and set
-  `fetchOptions` accordingly.
+  Cookies are not sent cross-origin by default. If `resolveUrl` points at a
+  cross-origin endpoint that needs them, set
+  `fetchOptions: { credentials: 'include' }`; that endpoint must then answer with
+  an explicit `Access-Control-Allow-Origin` (never `*`) and
+  `Access-Control-Allow-Credentials: true`.
 - **Uppy restrictions apply.** If the consumer's Uppy instance sets
   `restrictions` (max file size, allowed types, file count), a rejected file is
   reported through the Informer and via `onForwardError`, and is not retried

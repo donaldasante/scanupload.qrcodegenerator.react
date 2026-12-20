@@ -121,7 +121,7 @@ export class DownloadButtonComponent implements OnInit, OnChanges, OnDestroy {
 
         let response: Response;
         try {
-            response = await fetch(file.url, { credentials: 'include' });
+            response = await fetch(file.url, { credentials: 'same-origin' });
         } catch {
             throw new Error(`Network error downloading "${file.name}".`);
         }

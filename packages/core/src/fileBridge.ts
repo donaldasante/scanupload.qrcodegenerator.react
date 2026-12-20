@@ -33,7 +33,7 @@ export interface ConnectScanUploadFilesOptions<TTargetId = unknown> {
     sink: ScanUploadFileSink<TTargetId>;
     /** Overrides `UploadedFile.url` for relative/unsigned hub URLs. */
     resolveUrl?: UploadedFileUrlResolver;
-    /** Extra `RequestInit` merged over `{ credentials: 'include' }`. */
+    /** Extra `RequestInit` merged over `{ credentials: 'same-origin' }`. */
     fetchOptions?: RequestInit;
     /** Replaces the default `new File(...)` construction. */
     buildFile?: ToFileBuilder;

@@ -12,8 +12,12 @@
 # Installed dependencies — reinstalled inside the image.
 **/node_modules
 
-# Build output — the demos and demo-seo are both built inside the image.
+# Build output — the demos and demo-seo are both built inside the image. The
+# published packages are the exception: the images use the dist built beforehand
+# by `npm run build`, so they do not depend on npm listing a new version.
 **/dist
+!packages/*/dist
+packages/demo-seo/dist
 **/.next
 **/tsconfig.tsbuildinfo
 **/*.tsbuildinfo

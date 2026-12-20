@@ -155,7 +155,7 @@ export type ToFileBuilder = (blob: Blob, file: UploadedFile, url: string) => Blo
 export interface ToFileOptions {
     /** Overrides `UploadedFile.url` when the hub returns a relative or unsigned URL. */
     resolveUrl?: UploadedFileUrlResolver;
-    /** Extra `RequestInit` merged over the defaults (`credentials: 'include'`). */
+    /** Extra `RequestInit` merged over the defaults (`credentials: 'same-origin'`). */
     fetchOptions?: RequestInit;
     /** Cancels in-flight downloads. */
     signal?: AbortSignal;
@@ -245,7 +245,9 @@ async function attemptDownload(url: string, file: UploadedFile, options: ToFileO
     let response: Response;
     try {
         response = await fetch(url, {
-            credentials: 'include',
+            // Hub URLs carry their own capability, and the hub's CORS policy does
+            // not allow credentials: 'include' makes the browser block the response.
+            credentials: 'same-origin',
             ...options.fetchOptions,
             signal: options.signal
         });

@@ -315,9 +315,12 @@ layer that must be updated.
 ### Building the demo images
 
 The demo images are built with the **repository root** as the Docker build
-context, not the individual demo folder:
+context, not the individual demo folder. Build the packages first, because the
+images use their `dist` folders:
 
 ```bash
+npm ci
+npm run build
 docker build -f examples/react-demo/Dockerfile_Prod -t scanupload-react-demo .
 ```
 
@@ -338,9 +341,10 @@ effect — it is read at build time by the SEO plugin.
 
 The demo's own `package-lock.json` and the root one are both deliberately absent
 from the image build: the root lockfile records every `@scanupload/*` package as
-a link into the local workspace, and the image contains only the demo and
-`demo-seo`, so those links would dangle. Without a lockfile, npm resolves the
-widget packages from the registry and `demo-seo` from the workspace.
+a link into the local workspace, and the image contains only the packages its
+demo needs, so the other links would dangle. npm links the widget packages and
+`demo-seo` from the copied workspace folders, not from the registry, so a demo
+image can be built before npm lists a newly published version.
 
 ### Search visibility
 

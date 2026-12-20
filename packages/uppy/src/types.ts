@@ -95,8 +95,10 @@ export interface ScanUploadPluginOpts<M extends Meta = Meta> extends PluginOpts 
     /**
      * Options forwarded to every `fetch()` of a ScanUpload file URL.
      *
-     * Defaults to `{ credentials: 'include' }` so cookie-authenticated hubs
-     * work out of the box. `signal` is managed by the plugin and cannot be
+     * Defaults to `{ credentials: 'same-origin' }`: the hub authorizes downloads
+     * through the URL and its CORS policy does not allow credentials. Pass
+     * `{ credentials: 'include' }` only for a cross-origin, cookie-authenticated
+     * endpoint that allows them. `signal` is managed by the plugin and cannot be
      * overridden.
      */
     fetchOptions?: Omit<RequestInit, 'signal'>;

@@ -1,7 +1,10 @@
 # Build context is the REPOSITORY ROOT, not examples/vue-demo — the demo
 # imports @scanupload/demo-seo, a private workspace package that is not on npm.
 #
-# Build locally from the repo root:
+# The ScanUpload packages come from packages/*/dist, not from npm, so a release
+# does not have to wait for npm to list the new version.
+#
+# Build locally from the repo root, after `npm ci` and `npm run build`:
 #   docker build -f examples/vue-demo/Dockerfile_Prod -t demo .
 #
 # Every instruction is separated by a blank line and every line is kept short,
@@ -30,6 +33,14 @@ ARG VITE_PUBLIC_ORIGIN
 COPY package.json ./
 
 COPY packages/demo-seo/package.json ./packages/demo-seo/
+
+# Already built (see .dockerignore). npm links these as workspaces.
+
+COPY packages/core ./packages/core
+
+COPY packages/uppy ./packages/uppy
+
+COPY packages/vue ./packages/vue
 
 COPY examples/vue-demo/package.json ./examples/vue-demo/
 
