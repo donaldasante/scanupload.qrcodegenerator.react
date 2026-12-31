@@ -12,12 +12,12 @@ From the monorepo root:
 
 ```bash
 npm install
-npm run build:react
+npm run build
 npm run dev:nextjs
 ```
 
-`build:react` builds the core dependency and the React package consumed by this
-linked-workspace demo.
+`npm run build` builds every package in dependency order, including the shared
+packages this demo needs. Re-run it after changing any of them.
 
 The app starts on **https**://localhost:3000 (HTTPS is required — see below).
 

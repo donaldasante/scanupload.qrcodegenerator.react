@@ -10,12 +10,12 @@ From the monorepo root:
 
 ```bash
 npm install
-npm run build:svelte
+npm run build
 npm run dev:svelte
 ```
 
-`build:svelte` builds the core dependency and the Svelte package, including the
-stylesheet imported by this demo. Re-run it after changing either package.
+`npm run build` builds every package in dependency order, including the shared
+packages this demo needs. Re-run it after changing any of them.
 
 The app starts on https://localhost:5176 (HTTPS is required for the hub's
 `Origin` checks).

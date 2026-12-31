@@ -10,12 +10,12 @@ From the monorepo root:
 
 ```bash
 npm install
-npm run build:angular
+npm run build
 npm run dev:angular
 ```
 
-`build:angular` builds the core dependency and the Angular package, including
-the stylesheet imported by this demo. Re-run it after changing either package.
+`npm run build` builds every package in dependency order, including the shared
+packages this demo needs. Re-run it after changing any of them.
 
 The app starts on https://localhost:5175 (HTTPS is required for the hub's
 `Origin` checks).

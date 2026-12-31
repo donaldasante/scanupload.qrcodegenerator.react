@@ -10,12 +10,12 @@ From the monorepo root:
 
 ```bash
 npm install
-npm run build:vanilla
+npm run build
 npm run dev:vanilla
 ```
 
-`build:vanilla` builds the core dependency and the Vanilla package, including
-the stylesheet imported by this demo. Re-run it after changing either package.
+`npm run build` builds every package in dependency order, including the shared
+packages this demo needs. Re-run it after changing any of them.
 
 The app starts on https://localhost:5174 (HTTPS is required for the hub's
 `Origin` checks).
