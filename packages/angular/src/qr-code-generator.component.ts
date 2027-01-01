@@ -144,6 +144,8 @@ export class QrCodeGeneratorComponent implements OnInit, OnChanges, OnDestroy {
 
     protected controller?: QrCodeCoreController;
     protected readonly qrSvg = signal<SafeHtml>('');
+    /** Mirrors `showLogo` so toggling it regenerates the QR code. */
+    private readonly logoShown = signal(true);
     protected readonly redoIcon: SafeHtml;
     protected readonly getRetryMessage = getRetryMessage;
 
@@ -168,11 +170,11 @@ export class QrCodeGeneratorComponent implements OnInit, OnChanges, OnDestroy {
         });
         this.controller.start();
 
-        // Regenerate the QR SVG whenever the device login URL changes.
+        // Regenerate the QR SVG whenever the device login URL or `showLogo` changes.
         effect(
             () => {
                 const url = this.controller?.state().deviceLoginUrl || 'http://localhost';
-                generateQrSvg(url, 200)
+                generateQrSvg(url, 200, this.logoShown() ? 'H' : 'L')
                     .then((svg) => this.qrSvg.set(this.sanitizer.bypassSecurityTrustHtml(svg)))
                     .catch(() => undefined);
             },
@@ -181,6 +183,9 @@ export class QrCodeGeneratorComponent implements OnInit, OnChanges, OnDestroy {
     }
 
     ngOnChanges(changes: SimpleChanges): void {
+        if (changes['showLogo']) {
+            this.logoShown.set(this.showLogo);
+        }
         if (this.controller && (changes['sessionUrl'] || changes['clientId'])) {
             void this.controller.setOptions({
                 sessionUrl: this.sessionUrl,

@@ -114,7 +114,7 @@
     let qrSvg = $state('');
     $effect(() => {
         const url = $coreState.deviceLoginUrl || 'http://localhost';
-        generateQrSvg(url, 200).then((svg) => (qrSvg = svg));
+        generateQrSvg(url, 200, showLogo ? 'H' : 'L').then((svg) => (qrSvg = svg));
     });
 
     const onQrClick = () => {

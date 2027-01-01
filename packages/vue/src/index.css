@@ -13,9 +13,11 @@
     --sqg-retry-bg-hover: #3b82f6;
     --sqg-reload-bg: #6b7280;
     --sqg-reload-bg-hover: var(--sqg-primary-hover);
+    --sqg-logo-bg: #2563eb;
     --sqg-success: #22c55e;
-    --sqg-success-light: #bbf7d0;
     --sqg-error: #dc2626;
+    /* Unused since 0.3.4; kept for stylesheets that reference them. */
+    --sqg-success-light: #bbf7d0;
     --sqg-error-dark: #991b1b;
     --sqg-radius: 0.5rem;
 }
@@ -188,14 +190,36 @@
     pointer-events: none;
 }
 .sqg-logo {
+    /* ScanUpload mark on its brand tile. The border is the status ring.
+       Keep the footprint small: it hides part of the QR code, and the
+       code's error correction has to recover whatever it covers. */
+    box-sizing: border-box;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     width: 1.5rem;
     height: 1.5rem;
-    color: white;
+    padding: 0.125rem;
+    background: var(--sqg-logo-bg);
+    border: 2.5px solid transparent;
     border-radius: 0.5rem;
-    padding: 0.25rem;
+    transition: border-color 0.3s;
 }
-.sqg-logo--disconnected { background: linear-gradient(to right, var(--sqg-error), var(--sqg-error-dark)); }
-.sqg-logo--connected    { background: linear-gradient(to right, var(--sqg-success-light), var(--sqg-success)); }
+.sqg-logo svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+[data-size="small"] .sqg-logo {
+    width: 1.25rem;
+    height: 1.25rem;
+    padding: 0.0625rem;
+    border-width: 2px;
+    border-radius: 0.375rem;
+}
+.sqg-logo--disconnected { border-color: var(--sqg-error); }
+.sqg-logo--connected { border-color: var(--sqg-success); }
 
 /* ── Reload section ── */
 .sqg-reload-section {

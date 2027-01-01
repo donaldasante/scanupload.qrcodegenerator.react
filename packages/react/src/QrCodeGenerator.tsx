@@ -144,6 +144,8 @@ export const QrCodeGenerator: React.FC<QrCodeGeneratorProps> = ({
             <QRCode
               value={state.deviceLoginUrl || "http://localhost"}
               size={200}
+              // The logo covers the centre, so the code needs room to recover it.
+              level={showLogo ? "H" : "L"}
               className="sqg-qr-svg"
             />
             {showLogo && (

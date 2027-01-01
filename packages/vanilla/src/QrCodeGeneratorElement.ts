@@ -10,7 +10,7 @@ import {
 } from '@scanupload/qr-code-generator-core';
 import { generateQrSvg } from './qrcode';
 import { el, escapeHtml } from './domUtils';
-import { REDO_SVG, QR_SCANNER_SVG } from './icons';
+import { REDO_SVG, LOGO_MARK_SVG } from './icons';
 import { renderFileGrid, renderFileList } from './renderers';
 import { injectStyles } from './styles';
 
@@ -240,6 +240,7 @@ export class QrCodeGeneratorElement {
 
         // Root
         const root = el('section', 'sqg-root');
+        root.dataset.size = size;
 
         // Loading overlay
         const loadingOverlay = el('div', 'sqg-overlay');
@@ -295,7 +296,7 @@ export class QrCodeGeneratorElement {
         // Logo overlay
         const logoOverlay = el('div', 'sqg-logo-overlay');
         logoOverlay.style.display = showLogo ? '' : 'none';
-        logoOverlay.innerHTML = `<div class="sqg-logo sqg-logo--disconnected">${QR_SCANNER_SVG}</div>`;
+        logoOverlay.innerHTML = `<div class="sqg-logo sqg-logo--disconnected">${LOGO_MARK_SVG}</div>`;
         qrInner.appendChild(logoOverlay);
 
         // sr-only
@@ -402,7 +403,11 @@ export class QrCodeGeneratorElement {
         // QR code
         if (!prev || prev.deviceLoginUrl !== state.deviceLoginUrl) {
             const sizeConf = SIZE_MAP[this._options.size];
-            const svg = await generateQrSvg(state.deviceLoginUrl, sizeConf.qrSize);
+            const svg = await generateQrSvg(
+                state.deviceLoginUrl,
+                sizeConf.qrSize,
+                this._options.showLogo ? 'H' : 'L'
+            );
             // Only update if we still have els and URL hasn't changed again
             if (this._els && this._core.getState().deviceLoginUrl === state.deviceLoginUrl) {
                 this._els.qrInner.innerHTML = svg;

@@ -9,5 +9,6 @@ export function injectStyles(): void {
     injected = true;
     const style = document.createElement('style');
     style.textContent = SQG_STYLES;
-    document.head.appendChild(style);
+    // First in <head>, so the page's own `--sqg-*` and `.sqg-*` rules win.
+    document.head.prepend(style);
 }

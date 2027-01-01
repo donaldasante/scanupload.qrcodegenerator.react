@@ -79,7 +79,7 @@ client-side env file. The browser only needs the client ID.
 | `clientId`            | `string`                                     | `undefined`  | Optional tenant / Keycloak `client_id` sent in the request body as `{ "clientId": "..." }`.                                                                                                                  |
 | `header`              | `string`                                     | `""`         | Header text shown when `showHeader` is `true`.                                                                                                                                                               |
 | `showHeader`          | `boolean`                                    | `false`      | Render the header above the QR code.                                                                                                                                                                         |
-| `showLogo`            | `boolean`                                    | `true`       | Overlay the ScanUpload logo in the centre of the QR code.                                                                                                                                                    |
+| `showLogo`            | `boolean`                                    | `true`       | Overlay the ScanUpload logo in the centre of the QR code. Its ring is green while the widget is connected to ScanUpload, red otherwise.                                                                      |
 | `clickQrCodeToReload` | `boolean`                                    | `false`      | When `true`, clicking the QR code reloads the session. When `false`, a Reload button is shown.                                                                                                               |
 | `filePreviewMode`     | `"grid" \| "list"`                           | `"grid"`     | Display uploaded files as tiles or a compact list.                                                                                                                                                           |
 | `size`                | `"small" \| "medium" \| "large" \| "xlarge"` | `"large"`    | Overall size of the QR code container.                                                                                                                                                                       |
@@ -178,15 +178,15 @@ theme every widget at once.
 
 | Token                   | Default                    | Affects                                                          |
 | ----------------------- | -------------------------- | ---------------------------------------------------------------- |
-| `--sqg-primary`         | `#1e3a5f`                  | Spinner ring, connected logo, retry / download button background |
+| `--sqg-primary`         | `#1e3a5f`                  | Spinner ring, download button background                         |
 | `--sqg-primary-hover`   | `#1e40af`                  | Hover state for primary buttons                                  |
 | `--sqg-bg`              | `#ffffff`                  | Widget background                                                |
 | `--sqg-text`            | `#111827`                  | Main text colour                                                 |
 | `--sqg-text-muted`      | `#6b7280`                  | Hint text, file sizes                                            |
 | `--sqg-border`          | `#d1d5db`                  | QR wrapper border, file card border                              |
-| `--sqg-success`         | `#22c55e`                  | Connected logo accent                                            |
-| `--sqg-error`           | `#dc2626`                  | Error overlay text, disconnected logo, download error text       |
-| `--sqg-error-dark`      | `#991b1b`                  | Disconnected logo gradient end                                   |
+| `--sqg-logo-bg`         | `#2563eb`                  | Logo tile background                                             |
+| `--sqg-success`         | `#22c55e`                  | Ring around the logo while connected                             |
+| `--sqg-error`           | `#dc2626`                  | Ring around the logo while disconnected, download error text     |
 | `--sqg-overlay-bg`      | `rgba(255,255,255,0.9)`    | Loading / error overlay background                               |
 | `--sqg-retry-bg`        | `#93c5fd`                  | Retry button background                                          |
 | `--sqg-retry-bg-hover`  | `#3b82f6`                  | Retry button hover                                               |

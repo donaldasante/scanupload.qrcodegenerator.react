@@ -77,11 +77,11 @@
 /* ── Logo connection indicator ────────────────────────────────────────────── */
 
 .sqg-logo--connected {
-    background: linear-gradient(to right, #6ee7b7, #10b981);
+    border-color: #10b981;
 }
 
 .sqg-logo--disconnected {
-    background: linear-gradient(to right, #fca5a5, #ef4444);
+    border-color: #ef4444;
 }
 
 
