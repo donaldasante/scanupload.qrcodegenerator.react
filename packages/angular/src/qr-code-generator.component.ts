@@ -11,8 +11,8 @@ import {
     SimpleChanges
 } from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
-import { getRetryMessage } from '@scanupload/qr-code-generator-core';
-import type { QrCodeGeneratorCore, ScanUploadFileOrigin, UploadedFile } from '@scanupload/qr-code-generator-core';
+import { COMPLETED_MESSAGE, UPLOAD_MORE_LABEL, getRetryMessage } from '@scanupload/qr-code-generator-core';
+import type { QrCodeGeneratorCore, ScanUploadCompletion, ScanUploadFileOrigin, UploadedFile } from '@scanupload/qr-code-generator-core';
 import { LogoComponent } from './components/logo.component';
 import { DocumentPreviewerComponent } from './components/document-previewer.component';
 import { FileListComponent } from './components/file-list.component';
@@ -53,30 +53,43 @@ export type QrCodeSize = 'small' | 'medium' | 'large' | 'xlarge';
                         <h1 class="sqg-header-title">{{ header }}</h1>
                     </header>
                 }
-                <div
-                    aria-label="QR Code for file upload"
-                    class="sqg-qr-wrapper"
-                    [style.cursor]="clickQrCodeToReload ? 'pointer' : null"
-                    (click)="onQrClick()"
-                >
-                    <div class="sqg-qr-inner">
-                        <div class="sqg-qr-svg" [innerHTML]="qrSvg()"></div>
-                        @if (showLogo) {
-                            <div class="sqg-logo-overlay">
-                                <sqg-logo [isConnected]="controller?.state()?.isConnected ?? false"></sqg-logo>
-                            </div>
-                        }
+                @if (controller?.state()?.completed) {
+                    <div class="sqg-qr-wrapper sqg-complete" role="status">
+                        <svg class="sqg-complete-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="12" cy="12" r="11" fill="currentColor" />
+                            <path d="M7 12.5l3.5 3.5L17 9" fill="none" stroke="#fff" />
+                        </svg>
+                        <p class="sqg-complete-text">{{ completedMessage }}</p>
                     </div>
-                    <p class="sqg-sr-only">QR Code that allows uploads from {{ controller?.state()?.deviceLoginUrl }}</p>
-                </div>
-                @if (!clickQrCodeToReload) {
                     <div class="sqg-reload-section">
-                        <button class="sqg-reload-btn" (click)="retry()"><span [innerHTML]="redoIcon"></span> <span>Reload</span></button>
+                        <button class="sqg-reload-btn" (click)="retry()">{{ uploadMoreLabel }}</button>
                     </div>
                 } @else {
-                    <div class="sqg-reload-section">
-                        <p class="sqg-hint-text">Click QR code to reload</p>
+                    <div
+                        aria-label="QR Code for file upload"
+                        class="sqg-qr-wrapper"
+                        [style.cursor]="clickQrCodeToReload ? 'pointer' : null"
+                        (click)="onQrClick()"
+                    >
+                        <div class="sqg-qr-inner">
+                            <div class="sqg-qr-svg" [innerHTML]="qrSvg()"></div>
+                            @if (showLogo) {
+                                <div class="sqg-logo-overlay">
+                                    <sqg-logo [isConnected]="controller?.state()?.isConnected ?? false"></sqg-logo>
+                                </div>
+                            }
+                        </div>
+                        <p class="sqg-sr-only">QR Code that allows uploads from {{ controller?.state()?.deviceLoginUrl }}</p>
                     </div>
+                    @if (!clickQrCodeToReload) {
+                        <div class="sqg-reload-section">
+                            <button class="sqg-reload-btn" (click)="retry()"><span [innerHTML]="redoIcon"></span> <span>Reload</span></button>
+                        </div>
+                    } @else {
+                        <div class="sqg-reload-section">
+                            <p class="sqg-hint-text">Click QR code to reload</p>
+                        </div>
+                    }
                 }
                 @if (showFilePreviews) {
                     <div class="sqg-file-container">
@@ -141,6 +154,12 @@ export class QrCodeGeneratorComponent implements OnInit, OnChanges, OnDestroy {
     @Input() onFileRemoved?: (file: UploadedFile) => void;
     /** Called when every file is cleared at once: a session reset, or the session ending. */
     @Input() onFilesCleared?: (files: readonly UploadedFile[]) => void;
+    /**
+     * Called once when the session is finished: the user tapped Done on the phone,
+     * your server finished it through the API, or it ran out of time with files in
+     * it. No more files can arrive, so this is the moment to move on.
+     */
+    @Input() onComplete?: (completion: ScanUploadCompletion) => void;
 
     protected controller?: QrCodeCoreController;
     protected readonly qrSvg = signal<SafeHtml>('');
@@ -148,6 +167,8 @@ export class QrCodeGeneratorComponent implements OnInit, OnChanges, OnDestroy {
     private readonly logoShown = signal(true);
     protected readonly redoIcon: SafeHtml;
     protected readonly getRetryMessage = getRetryMessage;
+    protected readonly completedMessage = COMPLETED_MESSAGE;
+    protected readonly uploadMoreLabel = UPLOAD_MORE_LABEL;
 
     constructor(
         private readonly sanitizer: DomSanitizer,
@@ -166,7 +187,8 @@ export class QrCodeGeneratorComponent implements OnInit, OnChanges, OnDestroy {
             // reaches the live handler.
             onFileAvailable: (file, origin) => this.onFileAvailable?.(file, origin),
             onFileRemoved: (file) => this.onFileRemoved?.(file),
-            onFilesCleared: (files) => this.onFilesCleared?.(files)
+            onFilesCleared: (files) => this.onFilesCleared?.(files),
+            onComplete: (completion) => this.onComplete?.(completion)
         });
         this.controller.start();
 

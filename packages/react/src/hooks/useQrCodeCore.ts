@@ -1,6 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { QrCodeGeneratorCore } from '@scanupload/qr-code-generator-core';
-import type { QrCodeGeneratorCoreOptions, ScanUploadFileOrigin, UploadedFile } from '@scanupload/qr-code-generator-core';
+import type { QrCodeGeneratorCoreOptions, ScanUploadCompletion, ScanUploadFileOrigin, UploadedFile } from '@scanupload/qr-code-generator-core';
 
 export interface UseQrCodeCoreOptions extends QrCodeGeneratorCoreOptions {
     /**
@@ -23,6 +23,12 @@ export interface UseQrCodeCoreOptions extends QrCodeGeneratorCoreOptions {
     onFileRemoved?: (file: UploadedFile) => void;
     /** Called when every file is cleared at once: a session reset, or the end of the session. */
     onFilesCleared?: (files: readonly UploadedFile[]) => void;
+    /**
+     * Called once when the session is finished: the user tapped Done on the phone,
+     * your server finished it through the API, or it ran out of time with files in
+     * it. No more files can arrive, so this is the moment to move on.
+     */
+    onComplete?: (completion: ScanUploadCompletion) => void;
 }
 
 export function useQrCodeCore(options: UseQrCodeCoreOptions) {
@@ -53,7 +59,7 @@ export function useQrCodeCore(options: UseQrCodeCoreOptions) {
 
     // Latest callbacks, kept reachable without re-subscribing — callers
     // routinely pass inline arrow functions, whose identity changes every render.
-    const handlers = useRef<Pick<UseQrCodeCoreOptions, 'onFileAvailable' | 'onFileRemoved' | 'onFilesCleared'>>({});
+    const handlers = useRef<Pick<UseQrCodeCoreOptions, 'onFileAvailable' | 'onFileRemoved' | 'onFilesCleared' | 'onComplete'>>({});
 
     // Declared before the subscribe effect below, so on mount it has already
     // run by the time the listeners attach. With no dependency array it re-runs
@@ -62,7 +68,8 @@ export function useQrCodeCore(options: UseQrCodeCoreOptions) {
         handlers.current = {
             onFileAvailable: options.onFileAvailable,
             onFileRemoved: options.onFileRemoved,
-            onFilesCleared: options.onFilesCleared
+            onFilesCleared: options.onFilesCleared,
+            onComplete: options.onComplete
         };
     });
 
@@ -70,11 +77,13 @@ export function useQrCodeCore(options: UseQrCodeCoreOptions) {
         const offAdded = core.on('file-added', ({ file, origin }) => handlers.current.onFileAvailable?.(file, origin));
         const offRemoved = core.on('file-removed', ({ file }) => handlers.current.onFileRemoved?.(file));
         const offCleared = core.on('files-cleared', ({ files }) => handlers.current.onFilesCleared?.(files));
+        const offCompleted = core.on('session-completed', (completion) => handlers.current.onComplete?.(completion));
 
         return () => {
             offAdded();
             offRemoved();
             offCleared();
+            offCompleted();
         };
     }, [core]);
 

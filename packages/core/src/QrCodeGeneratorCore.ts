@@ -4,6 +4,7 @@ import { isNullOrEmpty } from './utilities';
 import { StorageAdapter, browserStorageAdapter } from './storage';
 import {
     QrCodeGeneratorState,
+    ScanUploadCompletedBy,
     ScanUploadEventMap,
     ScanUploadEventListener,
     ScanUploadEventName,
@@ -24,8 +25,19 @@ const INITIAL_STATE: QrCodeGeneratorState = {
     expiresAt: null,
     secondsRemaining: null,
     errorCode: null,
-    sessionId: null
+    sessionId: null,
+    completed: false,
+    completedBy: null
 };
+
+/** How long a finished session waits for the server's final file list. */
+const COMPLETION_SYNC_TIMEOUT_MS = 5000;
+/**
+ * How long a finished session stays open on the server after a new one starts.
+ * Its download links stop working once it closes, and the page may still be
+ * downloading the files.
+ */
+const COMPLETED_SESSION_RELEASE_DELAY_MS = 60000;
 
 /** Wait before asking the server about a file whose progress reached 100%. */
 const PROGRESS_WATCH_INITIAL_DELAY_MS = 2000;
@@ -46,6 +58,25 @@ interface SyncRequest {
     removalCheck: boolean;
     /** The answer was discarded because the list was cleared mid-request. */
     epochRetry?: boolean;
+}
+
+/** Answer to the hub's `GetSessionState`. Older hubs do not have the method. */
+interface HubSessionState {
+    status: string;
+    completedBy?: string | null;
+}
+
+function isHubSessionState(value: unknown): value is HubSessionState {
+    return typeof value === 'object' && value !== null && typeof (value as { status?: unknown }).status === 'string';
+}
+
+function toCompletedBy(value: unknown): ScanUploadCompletedBy {
+    return value === 'api' || value === 'expiry' ? value : 'user';
+}
+
+/** `false` while a file is still on its way from the phone. */
+function isFileFinished(file: UploadedFile): boolean {
+    return !(file.progress < 100) && file.status !== 'error';
 }
 
 function readProblemTitle(response: unknown): string | undefined {
@@ -158,6 +189,13 @@ export class QrCodeGeneratorCore {
     private _disposed = false;
     private readonly _autoResession: boolean;
     private _autoResessionInFlight = false;
+    /** A finished session whose `session-completed` event has not fired yet. */
+    private _pendingCompletion: { sessionId: string; completedBy: ScanUploadCompletedBy } | null = null;
+    /**
+     * The hub answered `GetSessionState` for this session, so it also keeps the
+     * files of a session that runs out of time. Older hubs delete them.
+     */
+    private _hubReportsCompletion = false;
     /**
      * Latch so the "hub returned http:// but page is https://" warning
      * fires at most once per core instance. The hub will keep returning
@@ -226,6 +264,10 @@ export class QrCodeGeneratorCore {
         this._abortController = new AbortController();
         const signal = this._abortController.signal;
 
+        // A remount after the session finished: keep showing the result
+        // instead of reconnecting or silently starting another session.
+        if (this._state.completed) return;
+
         const hubUrl = await this._getHubUrlAsync();
         if (signal.aborted) return;
 
@@ -265,6 +307,7 @@ export class QrCodeGeneratorCore {
             // on remount) can miss files already stored on the server. Do not
             // await the sync: a stalled file request must not hold up start.
             void this._syncSessionFiles();
+            void this._checkSessionState();
         } catch (err) {
             if (!signal.aborted) {
                 console.error(err);
@@ -327,6 +370,7 @@ export class QrCodeGeneratorCore {
             // Do not await the sync here: expiring with `autoResession` must
             // not be blocked by a file request that never answers.
             void this._syncSessionFiles();
+            void this._checkSessionState();
         } catch (err) {
             if (signal?.aborted) return;
             console.error(err);
@@ -354,7 +398,11 @@ export class QrCodeGeneratorCore {
 
     private _setState(partial: Partial<QrCodeGeneratorState>): void {
         const previousFiles = this._state.uploadedFiles;
+        const wasCompleted = this._state.completed === true;
         this._state = { ...this._state, ...partial };
+        // A new session replaces a finished one. The finished files were
+        // delivered, so emptying the list is not a removal.
+        const replacesCompleted = wasCompleted && !this._state.completed;
 
         // Events are emitted before the generic listeners so a subscriber that
         // reacts to both sees a consistent order: the specific event first
@@ -362,7 +410,7 @@ export class QrCodeGeneratorCore {
         // The order matters to `connectScanUploadFiles`, which records a file's
         // origin on `file-added` and then sweeps on the state change — reversed,
         // it would queue a restored file as live.
-        this._emitFileEvents(previousFiles);
+        this._emitFileEvents(previousFiles, replacesCompleted);
         this._listeners.forEach((l) => l());
     }
 
@@ -374,7 +422,7 @@ export class QrCodeGeneratorCore {
      * announce it. It also gives the hub's `FilesCleared`, `sessionReset`, the
      * teardown patch, and the reconnect resync identical semantics.
      */
-    private _emitFileEvents(previousFiles: readonly UploadedFile[]): void {
+    private _emitFileEvents(previousFiles: readonly UploadedFile[], replacesCompleted: boolean): void {
         const pendingOrigins = this._pendingFileOrigins;
         this._pendingFileOrigins = new Map();
 
@@ -393,6 +441,8 @@ export class QrCodeGeneratorCore {
                 this._emitEvent('file-added', { file, origin });
             }
         }
+
+        if (replacesCompleted) return;
 
         // Emptying the list is one occurrence, so it is reported as
         // `files-cleared` rather than as N separate `file-removed` events.
@@ -636,7 +686,12 @@ export class QrCodeGeneratorCore {
         options: { setRetry?: boolean; keepLoading?: boolean; retryReason?: ScanUploadRetryReason } = {}
     ): Promise<void> {
         this._stopCountdown();
+        // The user may start a new session before the finished one has
+        // reported its files. Report them now: this is the last chance.
+        this._emitCompletion();
+        const wasCompleted = this._state.completed === true;
         this._clearSyncTracking();
+        this._hubReportsCompletion = false;
 
         // Capture `sessionId` BEFORE we null `this._session` below. A second
         // concurrent `_deleteCurrentSession()` triggered by a user click or
@@ -650,7 +705,9 @@ export class QrCodeGeneratorCore {
             uploadedFiles: [],
             expiresAt: null,
             secondsRemaining: null,
-            sessionId: null
+            sessionId: null,
+            completed: false,
+            completedBy: null
         };
         if (!options.keepLoading) {
             patch.loading = false;
@@ -667,7 +724,9 @@ export class QrCodeGeneratorCore {
         // never block the teardown. Waiting on it (especially in
         // `retrySession`) delays the new-session POST, leaving the
         // loading overlay up for seconds with no network activity.
-        if (sessionId) {
+        if (sessionId && wasCompleted) {
+            setTimeout(() => void this._notifyServerDisconnect(sessionId), COMPLETED_SESSION_RELEASE_DELAY_MS);
+        } else if (sessionId) {
             void this._notifyServerDisconnect(sessionId);
         }
 
@@ -767,6 +826,14 @@ export class QrCodeGeneratorCore {
 
         if (this._disposed) return;
 
+        // A session that runs out of time with files in it is finished, not
+        // lost: the hub keeps the files. Sessions without files, and older
+        // hubs, keep the behaviour below.
+        if (this._session && this._hubReportsCompletion && this._state.uploadedFiles.some(isFileFinished)) {
+            void this._completeSession(this._session.sessionId, 'expiry');
+            return;
+        }
+
         if (!this._autoResession) {
             // Legacy behaviour: surface the retry overlay and wait for
             // the user to click Reload. The cached `_session` is
@@ -784,6 +851,10 @@ export class QrCodeGeneratorCore {
         // its own duplicate POST. The single-flight guard below
         // additionally prevents a race where the timer fires *and* the
         // user clicks Reload in the same tick.
+        this._startAutoResession();
+    }
+
+    private _startAutoResession(): void {
         if (this._autoResessionInFlight) return;
         this._autoResessionInFlight = true;
         void (async () => {
@@ -884,6 +955,8 @@ export class QrCodeGeneratorCore {
             });
 
             connection.on('FileRemoved', (message: UploadedFile) => {
+                if (this._state.completed) return;
+
                 // Remember the removal so a sync answer built before this
                 // event cannot bring the file back.
                 this._removedFileIds.add(message.id);
@@ -921,10 +994,19 @@ export class QrCodeGeneratorCore {
             });
 
             connection.on('FilesCleared', () => {
+                if (this._state.completed) return;
                 this._handleListCleared();
             });
 
+            connection.on('SessionCompleted', (sessionId: string, _completedAt: string, completedBy: string) => {
+                if (this._connection && this._connection !== connection) return;
+                void this._completeSession(sessionId, toCompletedBy(completedBy));
+            });
+
             connection.on('sessionDisconnected', () => {
+                // Expected after a finished session closes; its files stay.
+                if (this._state.completed) return;
+
                 // The hub has signalled that this session is gone. Tear
                 // down the SignalR connection, POST `session/disconnect`
                 // so the server-side slot releases (the same code path
@@ -935,6 +1017,7 @@ export class QrCodeGeneratorCore {
             });
 
             connection.on('sessionReset', () => {
+                if (this._state.completed) return;
                 this._handleListCleared();
             });
 
@@ -959,6 +1042,9 @@ export class QrCodeGeneratorCore {
                 // never leaves the widget showing "disconnected".
                 this._setState({ isConnected: true, loading: false, retry: false, retryReason: null });
                 this._retryCount = 0;
+                if (this._state.completed) return;
+                // Done may have been tapped while this client was offline.
+                void this._checkSessionState();
                 await this._syncSessionFiles();
             });
 
@@ -968,7 +1054,7 @@ export class QrCodeGeneratorCore {
                 if (this._connection && this._connection !== connection) return;
 
                 console.log('Connection closed', error);
-                this._setState({ isConnected: false, uploadedFiles: [] });
+                this._setState(this._state.completed ? { isConnected: false } : { isConnected: false, uploadedFiles: [] });
             });
 
             connection.serverTimeoutInMilliseconds = 60000;
@@ -979,6 +1065,132 @@ export class QrCodeGeneratorCore {
         }
 
         return connection;
+    }
+
+    // ─── Session completion ────────────────────────────────────────────────────
+
+    /**
+     * Asks the hub whether the session is already finished. SignalR does not
+     * repeat messages missed while offline, so this runs after every connect
+     * and reconnect.
+     */
+    private async _checkSessionState(): Promise<void> {
+        const connection = this._connection;
+        const session = this._session;
+        if (!connection || !session) return;
+
+        let answer: unknown;
+        try {
+            answer = await connection.invoke<unknown>('GetSessionState');
+        } catch {
+            // An older hub without the method, or a session that is already
+            // gone. Both are handled by the existing disconnect paths.
+            return;
+        }
+
+        if (this._disposed || this._connection !== connection || this._session !== session) return;
+        if (!isHubSessionState(answer)) return;
+
+        this._hubReportsCompletion = true;
+        if (answer.status.toLowerCase() === 'completed') {
+            await this._completeSession(session.sessionId, toCompletedBy(answer.completedBy));
+        }
+    }
+
+    /**
+     * Finishes the session: shows the result, collects the final file list,
+     * reports it once, and closes the connection.
+     */
+    private async _completeSession(sessionId: string, completedBy: ScanUploadCompletedBy): Promise<void> {
+        const session = this._session;
+        if (!session || session.sessionId !== sessionId || this._state.completed) return;
+
+        const pending = { sessionId, completedBy };
+        this._pendingCompletion = pending;
+        this._stopCountdown();
+        this._setState({
+            completed: true,
+            completedBy,
+            loading: false,
+            retry: false,
+            retryReason: null,
+            deviceLoginUrl: '',
+            expiresAt: null,
+            secondsRemaining: null
+        });
+
+        await this._loadFinalFiles(pending);
+        // A new session started meanwhile; it has already reported this one.
+        if (this._pendingCompletion !== pending) return;
+
+        this._emitCompletion();
+        // A listener may have started a new session.
+        if (this._session !== session) return;
+
+        // Nothing more can arrive. Closing also stops SignalR from trying to
+        // reconnect to a session that will expire.
+        this._clearSyncTracking();
+        const connection = this._connection;
+        this._connection = null;
+        if (connection) {
+            this._setState({ isConnected: false });
+            connection.stop().catch(console.error);
+        }
+
+        if (completedBy !== 'expiry') return;
+
+        // Out of time on the server as well, so there is nothing to keep open.
+        this._session = null;
+        void this._notifyServerDisconnect(sessionId);
+        if (this._autoResession && !this._disposed) this._startAutoResession();
+    }
+
+    /** Replaces the local list with the server's final one, when it answers in time. */
+    private async _loadFinalFiles(pending: object): Promise<void> {
+        const connection = this._connection;
+        const session = this._session;
+        let serverFiles: UploadedFile[] = [];
+        if (connection && session) {
+            let timer: ReturnType<typeof setTimeout> | undefined;
+            try {
+                const answer = await Promise.race([
+                    connection.invoke<UploadedFile[]>('GetSessionFiles', session.sessionId),
+                    new Promise<never>((_, reject) => {
+                        timer = setTimeout(() => reject(new Error('Timed out')), COMPLETION_SYNC_TIMEOUT_MS);
+                    })
+                ]);
+                serverFiles = answer ?? [];
+            } catch (err) {
+                // Expected when the session has expired: use what is known.
+                console.warn('Could not load the final file list, using the files already received:', err);
+            } finally {
+                clearTimeout(timer);
+            }
+        }
+        if (this._pendingCompletion !== pending) return;
+
+        // A finished session always has files, so an empty answer is a failed
+        // lookup and the local list is the better source.
+        const serverIds = new Set(serverFiles.map((file) => file.id));
+        if (serverIds.size > 0) {
+            this._applyServerFiles(serverFiles, { removalCheck: false }, Date.now());
+        }
+
+        // Uploads that had not finished by now never will.
+        const current = this._state.uploadedFiles;
+        const final = current.filter((file) => (serverIds.size > 0 ? serverIds.has(file.id) : isFileFinished(file)));
+        if (final.length !== current.length) this._setState({ uploadedFiles: final });
+    }
+
+    private _emitCompletion(): void {
+        const pending = this._pendingCompletion;
+        if (!pending) return;
+        this._pendingCompletion = null;
+        this._emitEvent('session-completed', {
+            sessionId: pending.sessionId,
+            files: this._state.uploadedFiles.filter(isFileFinished),
+            completedBy: pending.completedBy
+        });
     }
 
     // ─── Session file resync ───────────────────────────────────────────────────
@@ -1154,7 +1366,7 @@ export class QrCodeGeneratorCore {
     }
 
     private _scheduleRemovalCheckIfNeeded(): void {
-        if (this._disposed) return;
+        if (this._disposed || this._state.completed) return;
         if (this._removalCandidates.size === 0) {
             if (this._removalCheckTimer) {
                 clearTimeout(this._removalCheckTimer);

@@ -107,11 +107,32 @@ else renders the files — an uploader, your own list, or analytics:
 | `onFileAvailable` | `(file, origin) => void` | Every file the hub is holding. `origin` is `'live'` or `'restored'`. |
 | `onFileRemoved`   | `(file) => void`         | The hub dropped a single file. Not called for a full clear.          |
 | `onFilesCleared`  | `(files) => void`        | Every file was cleared at once.                                      |
+| `onComplete`      | `(completion) => void`   | The session is finished and its file list is final.                  |
 
 Events are not replayed, so a file that arrived before the widget mounted will
 not fire `onFileAvailable`. For a guaranteed one-shot pass over the session — or
 to feed an uploader with no bespoke adapter — use `connectScanUploadFiles` from
 [`@scanupload/qr-code-generator-core`](../core#feeding-another-uploader).
+
+### When the user is finished
+
+`onComplete` is called once per session, when the user taps **Done** on the
+phone, when your server finishes the session through the API
+(`completedBy: 'api'`), or when the session runs out of time with files in it
+(`completedBy: 'expiry'`). The file list is final, so you can move the user on:
+
+```vue
+<QrCodeGenerator
+  :session-url="sessionUrl"
+  :on-complete="({ sessionId, files, completedBy }) => goToNextStep(files)"
+/>
+```
+
+The widget then shows "Upload complete" with an **Upload more** button, which
+starts a new session. Finished files are yours to keep: `onFilesCleared` is not
+called for them. Their `url` stops working when the session expires, or a minute
+after **Upload more**, so download what you need right away or collect the files
+from your server.
 
 ## Styling
 

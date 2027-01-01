@@ -1,5 +1,5 @@
 <script module lang="ts">
-    import type { QrCodeGeneratorCore, ScanUploadFileOrigin, UploadedFile } from '@scanupload/qr-code-generator-core';
+    import type { QrCodeGeneratorCore, ScanUploadCompletion, ScanUploadFileOrigin, UploadedFile } from '@scanupload/qr-code-generator-core';
 
     export interface QrCodeGeneratorProps {
         sessionUrl: string;
@@ -56,11 +56,17 @@
         onFileRemoved?: (file: UploadedFile) => void;
         /** Called when every file is cleared at once: a session reset, or the session ending. */
         onFilesCleared?: (files: readonly UploadedFile[]) => void;
+        /**
+         * Called once when the session is finished: the user tapped Done on the phone,
+         * your server finished it through the API, or it ran out of time with files in
+         * it. No more files can arrive, so this is the moment to move on.
+         */
+        onComplete?: (completion: ScanUploadCompletion) => void;
     }
 </script>
 
 <script lang="ts">
-    import { getRetryMessage } from '@scanupload/qr-code-generator-core';
+    import { COMPLETED_MESSAGE, UPLOAD_MORE_LABEL, getRetryMessage } from '@scanupload/qr-code-generator-core';
     import { createQrCodeController } from './useQrCodeCore';
     import { generateQrSvg } from './qrcode';
     import { REDO_SVG } from './icons';
@@ -84,7 +90,8 @@
         core = null,
         onFileAvailable,
         onFileRemoved,
-        onFilesCleared
+        onFilesCleared,
+        onComplete
     }: QrCodeGeneratorProps = $props();
 
     // The controller is intentionally constructed once with the initial
@@ -101,7 +108,8 @@
         // still routed to the live one.
         onFileAvailable: (file, origin) => onFileAvailable?.(file, origin),
         onFileRemoved: (file) => onFileRemoved?.(file),
-        onFilesCleared: (files) => onFilesCleared?.(files)
+        onFilesCleared: (files) => onFilesCleared?.(files),
+        onComplete: (completion) => onComplete?.(completion)
     });
     const coreState = controller.state;
 
@@ -147,40 +155,53 @@
                 <h1 class="sqg-header-title">{header}</h1>
             </header>
         {/if}
-        <div
-            aria-label="QR Code for file upload"
-            class="sqg-qr-wrapper"
-            style={clickQrCodeToReload ? 'cursor: pointer' : undefined}
-            onclick={onQrClick}
-            role="button"
-            tabindex="0"
-            onkeydown={(e) => {
-                if (clickQrCodeToReload && (e.key === 'Enter' || e.key === ' ')) {
-                    e.preventDefault();
-                    void controller.retrySession();
-                }
-            }}
-        >
-            <div class="sqg-qr-inner">
-                <div class="sqg-qr-svg">{@html qrSvg}</div>
-                {#if showLogo}
-                    <div class="sqg-logo-overlay">
-                        <Logo isConnected={$coreState.isConnected} />
-                    </div>
-                {/if}
+        {#if $coreState.completed}
+            <div class="sqg-qr-wrapper sqg-complete" role="status">
+                <svg class="sqg-complete-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="11" fill="currentColor" />
+                    <path d="M7 12.5l3.5 3.5L17 9" fill="none" stroke="#fff" />
+                </svg>
+                <p class="sqg-complete-text">{COMPLETED_MESSAGE}</p>
             </div>
-            <p class="sqg-sr-only">QR Code that allows uploads from {$coreState.deviceLoginUrl}</p>
-        </div>
-        {#if !clickQrCodeToReload}
             <div class="sqg-reload-section">
-                <button class="sqg-reload-btn" onclick={() => controller.retrySession()}>
-                    {@html REDO_SVG} <span>Reload</span>
-                </button>
+                <button class="sqg-reload-btn" onclick={() => controller.retrySession()}>{UPLOAD_MORE_LABEL}</button>
             </div>
         {:else}
-            <div class="sqg-reload-section">
-                <p class="sqg-hint-text">Click QR code to reload</p>
+            <div
+                aria-label="QR Code for file upload"
+                class="sqg-qr-wrapper"
+                style={clickQrCodeToReload ? 'cursor: pointer' : undefined}
+                onclick={onQrClick}
+                role="button"
+                tabindex="0"
+                onkeydown={(e) => {
+                    if (clickQrCodeToReload && (e.key === 'Enter' || e.key === ' ')) {
+                        e.preventDefault();
+                        void controller.retrySession();
+                    }
+                }}
+            >
+                <div class="sqg-qr-inner">
+                    <div class="sqg-qr-svg">{@html qrSvg}</div>
+                    {#if showLogo}
+                        <div class="sqg-logo-overlay">
+                            <Logo isConnected={$coreState.isConnected} />
+                        </div>
+                    {/if}
+                </div>
+                <p class="sqg-sr-only">QR Code that allows uploads from {$coreState.deviceLoginUrl}</p>
             </div>
+            {#if !clickQrCodeToReload}
+                <div class="sqg-reload-section">
+                    <button class="sqg-reload-btn" onclick={() => controller.retrySession()}>
+                        {@html REDO_SVG} <span>Reload</span>
+                    </button>
+                </div>
+            {:else}
+                <div class="sqg-reload-section">
+                    <p class="sqg-hint-text">Click QR code to reload</p>
+                </div>
+            {/if}
         {/if}
         {#if showFilePreviews}
             <div class="sqg-file-container">

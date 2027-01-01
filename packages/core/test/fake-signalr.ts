@@ -24,13 +24,19 @@ export enum LogLevel {
     None = 6
 }
 
+/** What a hub without `GetSessionState` answers. */
+const olderHub = (): Promise<unknown> => Promise.reject(new Error('Method does not exist.'));
+
 export const fakeSignalR = {
     connections: [] as FakeHubConnection[],
     invokeHandler: (() => Promise.resolve([])) as InvokeHandler,
+    /** Answers `GetSessionState`, kept apart so `invokeHandler` only sees file requests. */
+    stateHandler: olderHub as () => Promise<unknown>,
     nextStartError: null as Error | null,
     reset(): void {
         this.connections = [];
         this.invokeHandler = () => Promise.resolve([]);
+        this.stateHandler = olderHub;
         this.nextStartError = null;
     }
 };
@@ -82,6 +88,7 @@ export class FakeHubConnection {
 
     async invoke<T = unknown>(methodName: string, ...args: unknown[]): Promise<T> {
         this.invokes.push({ method: methodName, args });
+        if (methodName === 'GetSessionState') return (await fakeSignalR.stateHandler()) as T;
         return (await fakeSignalR.invokeHandler(this, methodName, ...args)) as T;
     }
 

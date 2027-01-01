@@ -12,6 +12,8 @@ export { useQrCodeCore } from './composables/useQrCodeCore';
 export type {
     SessionResponse,
     TokenResponse,
+    ScanUploadCompletedBy,
+    ScanUploadCompletion,
     UploadedFile,
     QrCodeGeneratorState,
     StorageAdapter,

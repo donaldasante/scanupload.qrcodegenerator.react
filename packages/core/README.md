@@ -151,10 +151,18 @@ off(); // unsubscribe
 | `file-added`    | `{ file, origin }` | The hub reports a file, or a resync discovers one                       |
 | `file-removed`  | `{ file }`         | A single file is dropped, and other files remain                        |
 | `files-cleared` | `{ files }`        | The list empties — a session reset, the session ending, or a full clear |
+| `session-completed` | `{ sessionId, files, completedBy }` | The session is finished and its file list is final |
 
 The two removal events never overlap: `file-removed` fires only for individual
 removals while other files remain, and `files-cleared` only when the list
 empties.
+
+`session-completed` fires once per session. `completedBy` is `'user'` (Done on the
+phone), `'api'` (your server) or `'expiry'` (time ran out with files in the
+session). `state.completed` turns `true` at the same moment the QR code stops
+working; the event follows within five seconds, once the final file list is
+known. A custom UI should then replace the QR code and offer `retrySession()` to
+upload more. The finished files never trigger `files-cleared`.
 
 `origin` matters when you forward files somewhere else. `'live'` means the hub
 pushed the file while you were watching; `'restored'` means it was discovered

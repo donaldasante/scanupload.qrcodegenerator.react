@@ -94,7 +94,7 @@ export function renderFileList(container: HTMLElement, files: UploadedFile[]): v
 export function createProgressBar(progress: number): HTMLElement {
     const wrap = el('div', 'sqg-progress-wrap');
     const labels = el('div', 'sqg-progress-labels');
-    labels.innerHTML = `<span class="sqg-progress-label">Uploading...</span><span class="sqg-progress-label">${Math.round(progress || 0)}%</span>`;
+    labels.innerHTML = `<span class="sqg-progress-label">${progress >= 100 ? 'Uploaded' : 'Uploading...'}</span><span class="sqg-progress-label">${Math.round(progress || 0)}%</span>`;
     wrap.appendChild(labels);
 
     const track = el('div', 'sqg-progress-track');

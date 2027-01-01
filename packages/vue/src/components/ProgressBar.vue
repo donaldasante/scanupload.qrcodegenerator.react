@@ -12,7 +12,7 @@ withDefaults(
 <template>
     <div class="sqg-progress-wrap">
         <div class="sqg-progress-labels">
-            <span class="sqg-progress-label">Uploading...</span>
+            <span class="sqg-progress-label">{{ progress >= 100 ? 'Uploaded' : 'Uploading...' }}</span>
             <span class="sqg-progress-label">{{ Math.round(progress || 0) }}%</span>
         </div>
         <div class="sqg-progress-track">

@@ -49,6 +49,21 @@ export type ScanUploadRetryReason =
     | 'connection'
     | 'unknown';
 
+/**
+ * Who finished an upload session: the person tapping Done on the phone
+ * (`user`), your server through the API (`api`), or the session running out of
+ * time with files in it (`expiry`).
+ */
+export type ScanUploadCompletedBy = 'user' | 'api' | 'expiry';
+
+/** A finished upload session. No more files can be added to it. */
+export interface ScanUploadCompletion {
+    sessionId: string;
+    /** The files received in this session. */
+    files: readonly UploadedFile[];
+    completedBy: ScanUploadCompletedBy;
+}
+
 export interface QrCodeGeneratorState {
     loading: boolean;
     isConnected: boolean;
@@ -84,6 +99,14 @@ export interface QrCodeGeneratorState {
      * downstream endpoints by session.
      */
     sessionId: string | null;
+    /**
+     * `true` once the session is finished. The QR code no longer works; call
+     * `retrySession()` to start a new session. Optional so hand-written mocks
+     * from earlier versions stay valid.
+     */
+    completed?: boolean;
+    /** Who finished the session. `null` while it is still open. */
+    completedBy?: ScanUploadCompletedBy | null;
 }
 
 // ── File lifecycle events ───────────────────────────────────────────────────
@@ -109,6 +132,9 @@ export type ScanUploadFileOrigin = 'live' | 'restored';
  *   files remain.
  * - `files-cleared` fires only when the list empties (a session reset, or the
  *   session ending) — never alongside `file-removed` events for the same files.
+ * - `session-completed` fires at most once per session. The files of a
+ *   completed session are kept: starting another session afterwards empties
+ *   the widget's list without firing `files-cleared`.
  */
 export interface ScanUploadEventMap {
     /** A file the hub is holding for this session. */
@@ -117,6 +143,8 @@ export interface ScanUploadEventMap {
     'file-removed': { file: UploadedFile };
     /** Every file was cleared at once. `files` is the pre-clear list. */
     'files-cleared': { files: readonly UploadedFile[] };
+    /** The session is finished and its file list is final. */
+    'session-completed': ScanUploadCompletion;
 }
 
 export type ScanUploadEventName = keyof ScanUploadEventMap;

@@ -13,6 +13,8 @@ export { useQrCodeCore } from "./hooks/useQrCodeCore";
 export type {
   SessionResponse,
   TokenResponse,
+  ScanUploadCompletedBy,
+  ScanUploadCompletion,
   UploadedFile,
   QrCodeGeneratorState,
   StorageAdapter,

@@ -17,6 +17,8 @@ export type { QrCodeCoreController, UseQrCodeCoreOptions } from './use-qr-code-c
 export type {
     SessionResponse,
     TokenResponse,
+    ScanUploadCompletedBy,
+    ScanUploadCompletion,
     UploadedFile,
     QrCodeGeneratorState,
     StorageAdapter,
