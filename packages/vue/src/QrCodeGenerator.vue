@@ -124,7 +124,14 @@ const onQrClick = () => {
                 @click="onQrClick"
             >
                 <div class="sqg-qr-inner">
-                    <QrcodeVue :value="state.deviceLoginUrl || 'http://localhost'" :size="200" render-as="svg" class="sqg-qr-svg" />
+                    <!-- The logo covers the centre, so the code needs room to recover it. -->
+                    <QrcodeVue
+                        :value="state.deviceLoginUrl || 'http://localhost'"
+                        :size="200"
+                        :level="showLogo ? 'H' : 'L'"
+                        render-as="svg"
+                        class="sqg-qr-svg"
+                    />
                     <div v-if="showLogo" class="sqg-logo-overlay">
                         <Logo :is-connected="state.isConnected" />
                     </div>

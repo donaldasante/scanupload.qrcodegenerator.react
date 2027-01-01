@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
-import { QR_SCANNER_SVG } from '../icons';
+import { LOGO_MARK_SVG } from '../icons';
 
 @Component({
     selector: 'sqg-logo',
@@ -14,7 +14,7 @@ export class LogoComponent {
     protected readonly svg: SafeHtml;
 
     constructor(sanitizer: DomSanitizer) {
-        this.svg = sanitizer.bypassSecurityTrustHtml(QR_SCANNER_SVG);
+        this.svg = sanitizer.bypassSecurityTrustHtml(LOGO_MARK_SVG);
     }
 
     protected get cssClass(): string {
