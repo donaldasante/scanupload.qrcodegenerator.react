@@ -1,16 +1,19 @@
 import {
     QrCodeGeneratorCore,
+    COMPLETED_MESSAGE,
+    UPLOAD_MORE_LABEL,
     getRetryMessage,
     triggerBrowserDownload,
     type QrCodeGeneratorCoreOptions,
     type QrCodeGeneratorCoreSetOptions,
     type QrCodeGeneratorState,
+    type ScanUploadCompletion,
     type ScanUploadFileOrigin,
     type UploadedFile
 } from '@scanupload/qr-code-generator-core';
 import { generateQrSvg } from './qrcode';
 import { el, escapeHtml } from './domUtils';
-import { REDO_SVG, LOGO_MARK_SVG } from './icons';
+import { REDO_SVG, CHECK_SVG, LOGO_MARK_SVG } from './icons';
 import { renderFileGrid, renderFileList } from './renderers';
 import { injectStyles } from './styles';
 
@@ -87,6 +90,12 @@ export interface QrCodeGeneratorElementOptions extends QrCodeGeneratorCoreOption
     onFileRemoved?: (file: UploadedFile) => void;
     /** Called when every file is cleared at once: a session reset, or the session ending. */
     onFilesCleared?: (files: readonly UploadedFile[]) => void;
+    /**
+     * Called once when the session is finished: the user tapped Done on the phone,
+     * your server finished it through the API, or it ran out of time with files in
+     * it. No more files can arrive, so this is the moment to move on.
+     */
+    onComplete?: (completion: ScanUploadCompletion) => void;
 }
 
 export type QrCodeGeneratorElementSetOptions = Partial<Omit<QrCodeGeneratorElementOptions, 'container'>>;
@@ -130,6 +139,8 @@ export class QrCodeGeneratorElement {
         qrInner: HTMLElement;
         logoOverlay: HTMLElement;
         reloadSection: HTMLElement;
+        completeBox: HTMLElement;
+        completeSection: HTMLElement;
         fileContainer: HTMLElement;
         downloadSection: HTMLElement | null;
         downloadBtn: HTMLButtonElement | null;
@@ -171,7 +182,8 @@ export class QrCodeGeneratorElement {
         this._eventUnsubscribes = [
             this._core.on('file-added', ({ file, origin }) => this._options.onFileAvailable?.(file, origin)),
             this._core.on('file-removed', ({ file }) => this._options.onFileRemoved?.(file)),
-            this._core.on('files-cleared', ({ files }) => this._options.onFilesCleared?.(files))
+            this._core.on('files-cleared', ({ files }) => this._options.onFilesCleared?.(files)),
+            this._core.on('session-completed', (completion) => this._options.onComplete?.(completion))
         ];
         // An injected core is already running, and is not ours to start.
         if (this._ownsCore) await this._core.start();
@@ -320,6 +332,23 @@ export class QrCodeGeneratorElement {
         }
         content.appendChild(reloadSection);
 
+        // Shown in place of the QR code and Reload once the session is finished
+        const completeBox = el('div', 'sqg-qr-wrapper sqg-complete');
+        completeBox.setAttribute('role', 'status');
+        completeBox.style.width = sizeConf.containerPx;
+        completeBox.style.height = sizeConf.containerPx;
+        completeBox.style.display = 'none';
+        completeBox.innerHTML = `${CHECK_SVG}<p class="sqg-complete-text">${escapeHtml(COMPLETED_MESSAGE)}</p>`;
+        content.appendChild(completeBox);
+
+        const completeSection = el('div', 'sqg-reload-section');
+        completeSection.style.display = 'none';
+        const uploadMoreBtn = el('button', 'sqg-reload-btn');
+        uploadMoreBtn.textContent = UPLOAD_MORE_LABEL;
+        uploadMoreBtn.addEventListener('click', () => this.retrySession());
+        completeSection.appendChild(uploadMoreBtn);
+        content.appendChild(completeSection);
+
         // File container
         const fileContainer = el('div');
         // Hidden rather than omitted so `_render` can keep skipping work without
@@ -363,6 +392,8 @@ export class QrCodeGeneratorElement {
             qrInner: qrCode,
             logoOverlay,
             reloadSection,
+            completeBox,
+            completeSection,
             fileContainer,
             downloadSection,
             downloadBtn,
@@ -398,6 +429,15 @@ export class QrCodeGeneratorElement {
             if (showError) {
                 this._els.errorText.textContent = getRetryMessage(state);
             }
+        }
+
+        // Finished session
+        if (!prev || prev.completed !== state.completed) {
+            const completed = state.completed === true;
+            this._els.qrWrapper.style.display = completed ? 'none' : '';
+            this._els.reloadSection.style.display = completed ? 'none' : '';
+            this._els.completeBox.style.display = completed ? '' : 'none';
+            this._els.completeSection.style.display = completed ? '' : 'none';
         }
 
         // QR code

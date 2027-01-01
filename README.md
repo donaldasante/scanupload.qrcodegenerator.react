@@ -90,6 +90,7 @@ client-side env file. The browser only needs the client ID.
 | `onFileAvailable`     | `(file, origin) => void`                     | `undefined`  | Called for every file the hub is holding, including files that were already there when this client connected. `origin` is `'live'` or `'restored'`.                                                          |
 | `onFileRemoved`       | `(file) => void`                             | `undefined`  | Called when the hub drops a single file. Not called for a full clear.                                                                                                                                        |
 | `onFilesCleared`      | `(files) => void`                            | `undefined`  | Called when every file is cleared at once — a session reset, or the session ending.                                                                                                                          |
+| `onComplete`          | `(completion) => void`                       | `undefined`  | Called once when the session is finished: Done on the phone, your server through the API, or time running out with files. Receives `{ sessionId, files, completedBy }`.                                      |
 
 All framework adapters share the same prop names. (Vue uses kebab-case in
 templates; Angular binds booleans with `[propName]`.) See each package's README
@@ -97,7 +98,7 @@ for adapter-specific syntax.
 
 ### Routing files somewhere else
 
-The three callbacks above let a widget hand its files to something that is not
+The file callbacks above let a widget hand its files to something that is not
 this widget. Pair them with `showFilePreviews={false}` so the files are rendered
 once, in the place you chose:
 
@@ -113,6 +114,16 @@ const [received, setReceived] = useState<UploadedFile[]>([]);
   }
   onFilesCleared={() => setReceived([])}
 />;
+```
+
+When the user taps **Done** on the phone, `onComplete` fires with the final file
+list, so the page can move on by itself:
+
+```tsx
+<QrCodeGenerator
+  sessionUrl={sessionUrl}
+  onComplete={({ files }) => goToNextStep(files)}
+/>
 ```
 
 For an uploader you do not have a bespoke adapter for, the core exposes the same

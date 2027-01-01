@@ -7,7 +7,7 @@ import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
     template: `
         <div class="sqg-progress-wrap">
             <div class="sqg-progress-labels">
-                <span class="sqg-progress-label">Uploading...</span>
+                <span class="sqg-progress-label">{{ progress >= 100 ? 'Uploaded' : 'Uploading...' }}</span>
                 <span class="sqg-progress-label">{{ rounded }}%</span>
             </div>
             <div class="sqg-progress-track">

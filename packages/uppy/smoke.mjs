@@ -50,7 +50,15 @@ const uppy = new Uppy({
   logger: { debug() {}, warn() {}, error() {} },
 });
 
-uppy.use(ScanUploadPlugin, { sessionUrl: `${base}/session`, clientId: 'smoke' });
+const completions = [];
+uppy.use(ScanUploadPlugin, {
+  sessionUrl: `${base}/session`,
+  clientId: 'smoke',
+  shouldForward: (f) => f.name !== 'skip.jpg',
+  onForwardError: () => {},
+  onComplete: (completion) =>
+    completions.push({ ...completion, inUppy: completion.files.map((f) => plugin.getUppyFileId(f.id)) }),
+});
 
 const plugin = uppy.getPlugin('ScanUpload');
 assert.ok(plugin instanceof ScanUploadPlugin, 'registered under id "ScanUpload"');
@@ -130,6 +138,29 @@ core._setState({
 await until(() => plugin.getUppyFileId('f3') !== undefined, 'file forwarded after retrying a 404');
 assert.equal(flakyRequests, 2, 'first attempt 404ed, retry succeeded');
 assert.ok(uppy.getFile(plugin.getUppyFileId('f3')), 'retried file is in Uppy');
+
+// Done: `onComplete` waits until every file is in Uppy, skipped or failed, and
+// starting another session afterwards leaves Uppy's files alone.
+const finalFiles = [
+  file({ id: 'f3', name: 'flaky.jpg', url: `${base}/flaky.jpg` }),
+  file({ id: 'f4' }),
+  file({ id: 'skipped', name: 'skip.jpg' }),
+  file({ id: 'no-url', url: undefined }),
+  file({ id: 'broken', url: 'http://127.0.0.1:1/forbidden' }),
+];
+plugin.opts.maxDownloadAttempts = 1;
+core._session = { sessionId: 'session-1' };
+core._connection = { invoke: async () => finalFiles, stop: async () => {} };
+const completing = core._completeSession('session-1', 'user');
+await completing;
+assert.equal(completions.length, 0, 'onComplete waits for downloads');
+await until(() => completions.length === 1, 'onComplete after every file settled', 20000);
+assert.equal(completions[0].completedBy, 'user');
+assert.equal(completions[0].files.length, 5);
+assert.ok(completions[0].inUppy[0] && completions[0].inUppy[1], 'files are in Uppy when onComplete runs');
+const kept = uppy.getFiles().length;
+core._setState({ completed: false, uploadedFiles: [] });
+assert.equal(uppy.getFiles().length, kept, 'finished files stay in Uppy');
 
 // Teardown is safe and leaves Uppy usable.
 uppy.destroy();

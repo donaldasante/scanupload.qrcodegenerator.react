@@ -4,6 +4,7 @@ import { QrCodeGeneratorCore, connectScanUploadFiles } from '@scanupload/qr-code
 import type {
     QrCodeGeneratorState,
     ScanUploadClearedEntry,
+    ScanUploadCompletion,
     ScanUploadFileContext,
     ScanUploadFileSink,
     ScanUploadFilesConnection,
@@ -55,6 +56,11 @@ export class ScanUploadPlugin<M extends Meta = Meta, B extends Body = Record<str
      */
     private _connection: ScanUploadFilesConnection<string> | null = null;
     private _uninstalled = true;
+    /** Finished sessions whose files are still being handed to Uppy. */
+    private _pendingCompletions: ScanUploadCompletion[] = [];
+    /** ScanUpload ids with nothing left to wait for: added, failed, skipped or without a URL. */
+    private readonly _settledFileIds = new Set<string>();
+    private _offCompleted: (() => void) | null = null;
 
     constructor(uppy: Uppy<M, B>, opts: ScanUploadPluginOpts<M>) {
         super(uppy, opts);
@@ -86,7 +92,11 @@ export class ScanUploadPlugin<M extends Meta = Meta, B extends Body = Record<str
             sink: this._createSink(),
             // The public filter/resolver signatures take the whole session
             // state, so they are adapted here rather than changed.
-            shouldForward: (file) => (this.opts.shouldForward ? this.opts.shouldForward(file, this._core.getState()) : true),
+            shouldForward: (file) => {
+                const forward = this.opts.shouldForward ? this.opts.shouldForward(file, this._core.getState()) : true;
+                if (!forward) this._settle(file.id);
+                return forward;
+            },
             resolveUrl: (file) => this._resolveUrl(file),
             buildFile: this.opts.buildFile ? (blob, file) => this.opts.buildFile!(blob, file, this._core.getState()) : undefined,
             fetchOptions: this.opts.fetchOptions,
@@ -97,10 +107,25 @@ export class ScanUploadPlugin<M extends Meta = Meta, B extends Body = Record<str
             onRetry: this.opts.onDownloadRetry,
             onForwarded: (file, uppyFileId) => {
                 this.uppy.log(`[ScanUpload] Added "${file.name}" to Uppy as ${uppyFileId}.`);
-                this.opts.onForwarded?.(file, uppyFileId);
+                try {
+                    this.opts.onForwarded?.(file, uppyFileId);
+                } finally {
+                    this._settle(file.id);
+                }
             },
-            onError: (error, file) => this._fail(file, error),
+            onError: (error, file) => {
+                try {
+                    this._fail(file, error);
+                } finally {
+                    this._settle(file.id);
+                }
+            },
             onRemoved: (uppyFileId) => this.uppy.log(`[ScanUpload] Mirrored hub removal for Uppy file ${uppyFileId}.`)
+        });
+
+        this._offCompleted = this._core.on('session-completed', (completion) => {
+            this._pendingCompletions.push(completion);
+            this._reportCompletions();
         });
 
         void this._core.start();
@@ -112,6 +137,10 @@ export class ScanUploadPlugin<M extends Meta = Meta, B extends Body = Record<str
         // Aborts in-flight downloads and drops every listener the bridge holds.
         this._connection?.disconnect();
         this._connection = null;
+        this._offCompleted?.();
+        this._offCompleted = null;
+        this._pendingCompletions = [];
+        this._settledFileIds.clear();
         this._core.dispose();
     }
 
@@ -160,6 +189,28 @@ export class ScanUploadPlugin<M extends Meta = Meta, B extends Body = Record<str
         this._connection?.retryFailed();
     }
 
+    // ── Completion ───────────────────────────────────────────────────────────
+
+    private _settle(scanUploadFileId: string): void {
+        this._settledFileIds.add(scanUploadFileId);
+        this._reportCompletions();
+    }
+
+    /** Calls `onComplete` for each finished session whose files have all settled. */
+    private _reportCompletions(): void {
+        const ready = this._pendingCompletions.filter(({ files }) => files.every((file) => this._settledFileIds.has(file.id)));
+        if (ready.length === 0) return;
+
+        this._pendingCompletions = this._pendingCompletions.filter((completion) => !ready.includes(completion));
+        for (const completion of ready) {
+            try {
+                this.opts.onComplete?.(completion);
+            } catch (error) {
+                this.uppy.log(`[ScanUpload] onComplete threw: ${toError(error, 'unknown error').message}`, 'error');
+            }
+        }
+    }
+
     // ── Uppy sink ────────────────────────────────────────────────────────────
 
     /**
@@ -182,10 +233,16 @@ export class ScanUploadPlugin<M extends Meta = Meta, B extends Body = Record<str
      * caught here — they propagate out of the download and land in `onError`,
      * which is the same place they were reported before.
      */
-    private _resolveUrl(file: UploadedFile) {
-        if (!this.opts.resolveUrl) return file.url || undefined;
+    private async _resolveUrl(file: UploadedFile): Promise<string | undefined> {
+        const url = this.opts.resolveUrl ? await this.opts.resolveUrl(file, this._core.getState()) : file.url;
+        if (url) {
+            this._settledFileIds.delete(file.id);
+            return url;
+        }
 
-        return this.opts.resolveUrl(file, this._core.getState());
+        // Nothing to download, so a finished session must not wait for it.
+        this._settle(file.id);
+        return undefined;
     }
 
     // ── Uppy hand-off ────────────────────────────────────────────────────────

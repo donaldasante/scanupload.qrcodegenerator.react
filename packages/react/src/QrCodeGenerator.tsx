@@ -6,8 +6,8 @@ import { DocumentPreviewer } from "./components/DocumentPreviewer";
 import { FileList } from "./components/FileList";
 import { useQrCodeCore } from "./hooks/useQrCodeCore";
 import { DownloadButton } from "./DownloadButton";
-import { getRetryMessage } from "@scanupload/qr-code-generator-core";
-import type { QrCodeGeneratorCore, ScanUploadFileOrigin, UploadedFile } from "@scanupload/qr-code-generator-core";
+import { COMPLETED_MESSAGE, UPLOAD_MORE_LABEL, getRetryMessage } from "@scanupload/qr-code-generator-core";
+import type { QrCodeGeneratorCore, ScanUploadCompletion, ScanUploadFileOrigin, UploadedFile } from "@scanupload/qr-code-generator-core";
 
 export interface QrCodeGeneratorProps {
   sessionUrl: string;
@@ -67,6 +67,12 @@ export interface QrCodeGeneratorProps {
   onFileRemoved?: (file: UploadedFile) => void;
   /** Called when every file is cleared at once: a session reset, or the session ending. */
   onFilesCleared?: (files: readonly UploadedFile[]) => void;
+  /**
+   * Called once when the session is finished: the user tapped Done on the phone,
+   * your server finished it through the API, or it ran out of time with files in
+   * it. No more files can arrive, so this is the moment to move on.
+   */
+  onComplete?: (completion: ScanUploadCompletion) => void;
 }
 
 export const QrCodeGenerator: React.FC<QrCodeGeneratorProps> = ({
@@ -85,6 +91,7 @@ export const QrCodeGenerator: React.FC<QrCodeGeneratorProps> = ({
   onFileAvailable,
   onFileRemoved,
   onFilesCleared,
+  onComplete,
 }) => {
   const { state, retrySession, core } = useQrCodeCore({
     sessionUrl,
@@ -94,6 +101,7 @@ export const QrCodeGenerator: React.FC<QrCodeGeneratorProps> = ({
     onFileAvailable,
     onFileRemoved,
     onFilesCleared,
+    onComplete,
   });
 
   return (
@@ -130,49 +138,73 @@ export const QrCodeGenerator: React.FC<QrCodeGeneratorProps> = ({
             <h1 className="sqg-header-title">{header}</h1>
           </header>
         )}
-        <div
-          aria-label="QR Code for file upload"
-          onClick={() => {
-            if (clickQrCodeToReload) {
-              void retrySession();
-            }
-          }}
-          className="sqg-qr-wrapper"
-          style={clickQrCodeToReload ? { cursor: "pointer" } : undefined}
-        >
-          <div className="sqg-qr-inner">
-            <QRCode
-              value={state.deviceLoginUrl || "http://localhost"}
-              size={200}
-              // The logo covers the centre, so the code needs room to recover it.
-              level={showLogo ? "H" : "L"}
-              className="sqg-qr-svg"
-            />
-            {showLogo && (
-              <div className="sqg-logo-overlay">
-                <Logo isConnected={state.isConnected} />
+        {state.completed ? (
+          <>
+            <div className="sqg-qr-wrapper sqg-complete" role="status">
+              <svg className="sqg-complete-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="11" fill="currentColor" />
+                <path d="M7 12.5l3.5 3.5L17 9" fill="none" stroke="#fff" />
+              </svg>
+              <p className="sqg-complete-text">{COMPLETED_MESSAGE}</p>
+            </div>
+            <div className="sqg-reload-section">
+              <button
+                onClick={() => {
+                  void retrySession();
+                }}
+                className="sqg-reload-btn"
+              >
+                {UPLOAD_MORE_LABEL}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div
+              aria-label="QR Code for file upload"
+              onClick={() => {
+                if (clickQrCodeToReload) {
+                  void retrySession();
+                }
+              }}
+              className="sqg-qr-wrapper"
+              style={clickQrCodeToReload ? { cursor: "pointer" } : undefined}
+            >
+              <div className="sqg-qr-inner">
+                <QRCode
+                  value={state.deviceLoginUrl || "http://localhost"}
+                  size={200}
+                  // The logo covers the centre, so the code needs room to recover it.
+                  level={showLogo ? "H" : "L"}
+                  className="sqg-qr-svg"
+                />
+                {showLogo && (
+                  <div className="sqg-logo-overlay">
+                    <Logo isConnected={state.isConnected} />
+                  </div>
+                )}
+              </div>
+              <p className="sqg-sr-only">
+                QR Code that allows uploads from {state.deviceLoginUrl}
+              </p>
+            </div>
+            {!clickQrCodeToReload ? (
+              <div className="sqg-reload-section">
+                <button
+                  onClick={() => {
+                    void retrySession();
+                  }}
+                  className="sqg-reload-btn"
+                >
+                  <FaRedo /> <span>Reload</span>
+                </button>
+              </div>
+            ) : (
+              <div className="sqg-reload-section">
+                <p className="sqg-hint-text">Click QR code to reload</p>
               </div>
             )}
-          </div>
-          <p className="sqg-sr-only">
-            QR Code that allows uploads from {state.deviceLoginUrl}
-          </p>
-        </div>
-        {!clickQrCodeToReload ? (
-          <div className="sqg-reload-section">
-            <button
-              onClick={() => {
-                void retrySession();
-              }}
-              className="sqg-reload-btn"
-            >
-              <FaRedo /> <span>Reload</span>
-            </button>
-          </div>
-        ) : (
-          <div className="sqg-reload-section">
-            <p className="sqg-hint-text">Click QR code to reload</p>
-          </div>
+          </>
         )}
         {showFilePreviews && (
           <div className="sqg-file-container">

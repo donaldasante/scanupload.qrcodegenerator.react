@@ -1,5 +1,5 @@
 import type { Meta, PluginOpts } from '@uppy/core';
-import type { QrCodeGeneratorState, StorageAdapter, UploadedFile } from '@scanupload/qr-code-generator-core';
+import type { QrCodeGeneratorState, ScanUploadCompletion, StorageAdapter, UploadedFile } from '@scanupload/qr-code-generator-core';
 
 /**
  * Metadata this plugin attaches to every Uppy file it creates.
@@ -166,4 +166,11 @@ export interface ScanUploadPluginOpts<M extends Meta = Meta> extends PluginOpts 
      * error is logged and surfaced through Uppy's Informer.
      */
     onForwardError?: (error: Error, file: UploadedFile) => void;
+    /**
+     * Called once when the upload session is finished (the user tapped Done on
+     * the phone, your server finished it, or it ran out of time with files in
+     * it) **and** every file has been added to Uppy, skipped, or reported as
+     * failed. It is therefore safe to call `uppy.upload()` here.
+     */
+    onComplete?: (completion: ScanUploadCompletion) => void;
 }

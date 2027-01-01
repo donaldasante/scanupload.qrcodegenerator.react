@@ -116,8 +116,23 @@ custom loader for an uploader with no adapter is therefore about ten lines.
 | `onForwarded`            | `(file, uppyFileId) => void`                 | —                                  | Called after a file lands in Uppy.                                      |
 | `onForwardError`         | `(error, file) => void`                      | Uppy Informer message              | Called when a file cannot be downloaded or added.                       |
 | `onDownloadRetry`        | `(info, file) => void`                       | —                                  | Called before each download retry.                                      |
+| `onComplete`             | `(completion) => void`                       | —                                  | Called once the session is finished and every file is in Uppy.          |
 
 Any other Uppy plugin option (`id`, `locale`) is accepted as usual.
+
+### Uploading when the user taps Done
+
+`onComplete` waits until every file has been added to Uppy, skipped or reported
+as failed, so it is safe to start the upload there:
+
+```ts
+uppy.use(ScanUpload, {
+  sessionUrl,
+  onComplete: () => void uppy.upload(),
+});
+```
+
+Files from a finished session stay in Uppy when a new session starts.
 
 ### Transient 404s are expected
 

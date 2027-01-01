@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import QrcodeVue from 'qrcode.vue';
 import { RotateCw } from '@lucide/vue';
-import { getRetryMessage } from '@scanupload/qr-code-generator-core';
-import type { QrCodeGeneratorCore, ScanUploadFileOrigin, UploadedFile } from '@scanupload/qr-code-generator-core';
+import { COMPLETED_MESSAGE, UPLOAD_MORE_LABEL, getRetryMessage } from '@scanupload/qr-code-generator-core';
+import type { QrCodeGeneratorCore, ScanUploadCompletion, ScanUploadFileOrigin, UploadedFile } from '@scanupload/qr-code-generator-core';
 import Logo from './components/Logo.vue';
 import DocumentPreviewer from './components/DocumentPreviewer.vue';
 import FileList from './components/FileList.vue';
@@ -64,6 +64,12 @@ export interface QrCodeGeneratorProps {
     onFileRemoved?: (file: UploadedFile) => void;
     /** Called when every file is cleared at once: a session reset, or the session ending. */
     onFilesCleared?: (files: readonly UploadedFile[]) => void;
+    /**
+     * Called once when the session is finished: the user tapped Done on the phone,
+     * your server finished it through the API, or it ran out of time with files in
+     * it. No more files can arrive, so this is the moment to move on.
+     */
+    onComplete?: (completion: ScanUploadCompletion) => void;
 }
 
 const props = withDefaults(defineProps<QrCodeGeneratorProps>(), {
@@ -87,7 +93,8 @@ const { state, retrySession, core } = useQrCodeCore({
     // the handler later still reaches the live one.
     onFileAvailable: (file, origin) => props.onFileAvailable?.(file, origin),
     onFileRemoved: (file) => props.onFileRemoved?.(file),
-    onFilesCleared: (files) => props.onFilesCleared?.(files)
+    onFilesCleared: (files) => props.onFilesCleared?.(files),
+    onComplete: (completion) => props.onComplete?.(completion)
 });
 
 const onQrClick = () => {
@@ -117,33 +124,47 @@ const onQrClick = () => {
             <header v-if="showHeader" class="sqg-header">
                 <h1 class="sqg-header-title">{{ header }}</h1>
             </header>
-            <div
-                aria-label="QR Code for file upload"
-                class="sqg-qr-wrapper"
-                :style="clickQrCodeToReload ? { cursor: 'pointer' } : undefined"
-                @click="onQrClick"
-            >
-                <div class="sqg-qr-inner">
-                    <!-- The logo covers the centre, so the code needs room to recover it. -->
-                    <QrcodeVue
-                        :value="state.deviceLoginUrl || 'http://localhost'"
-                        :size="200"
-                        :level="showLogo ? 'H' : 'L'"
-                        render-as="svg"
-                        class="sqg-qr-svg"
-                    />
-                    <div v-if="showLogo" class="sqg-logo-overlay">
-                        <Logo :is-connected="state.isConnected" />
-                    </div>
+            <template v-if="state.completed">
+                <div class="sqg-qr-wrapper sqg-complete" role="status">
+                    <svg class="sqg-complete-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="12" r="11" fill="currentColor" />
+                        <path d="M7 12.5l3.5 3.5L17 9" fill="none" stroke="#fff" />
+                    </svg>
+                    <p class="sqg-complete-text">{{ COMPLETED_MESSAGE }}</p>
                 </div>
-                <p class="sqg-sr-only">QR Code that allows uploads from {{ state.deviceLoginUrl }}</p>
-            </div>
-            <div v-if="!clickQrCodeToReload" class="sqg-reload-section">
-                <button class="sqg-reload-btn" @click="() => void retrySession()"><RotateCw :size="16" /> <span>Reload</span></button>
-            </div>
-            <div v-else class="sqg-reload-section">
-                <p class="sqg-hint-text">Click QR code to reload</p>
-            </div>
+                <div class="sqg-reload-section">
+                    <button class="sqg-reload-btn" @click="() => void retrySession()">{{ UPLOAD_MORE_LABEL }}</button>
+                </div>
+            </template>
+            <template v-else>
+                <div
+                    aria-label="QR Code for file upload"
+                    class="sqg-qr-wrapper"
+                    :style="clickQrCodeToReload ? { cursor: 'pointer' } : undefined"
+                    @click="onQrClick"
+                >
+                    <div class="sqg-qr-inner">
+                        <!-- The logo covers the centre, so the code needs room to recover it. -->
+                        <QrcodeVue
+                            :value="state.deviceLoginUrl || 'http://localhost'"
+                            :size="200"
+                            :level="showLogo ? 'H' : 'L'"
+                            render-as="svg"
+                            class="sqg-qr-svg"
+                        />
+                        <div v-if="showLogo" class="sqg-logo-overlay">
+                            <Logo :is-connected="state.isConnected" />
+                        </div>
+                    </div>
+                    <p class="sqg-sr-only">QR Code that allows uploads from {{ state.deviceLoginUrl }}</p>
+                </div>
+                <div v-if="!clickQrCodeToReload" class="sqg-reload-section">
+                    <button class="sqg-reload-btn" @click="() => void retrySession()"><RotateCw :size="16" /> <span>Reload</span></button>
+                </div>
+                <div v-else class="sqg-reload-section">
+                    <p class="sqg-hint-text">Click QR code to reload</p>
+                </div>
+            </template>
             <div v-if="showFilePreviews" class="sqg-file-container">
                 <template v-if="filePreviewMode === 'grid'">
                     <DocumentPreviewer v-for="(file, index) in state.uploadedFiles" :key="index" :file="file" />

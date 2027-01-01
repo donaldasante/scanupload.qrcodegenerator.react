@@ -1,6 +1,6 @@
 import { readable, type Readable } from 'svelte/store';
 import { QrCodeGeneratorCore } from '@scanupload/qr-code-generator-core';
-import type { QrCodeGeneratorState, ScanUploadFileOrigin, StorageAdapter, UploadedFile } from '@scanupload/qr-code-generator-core';
+import type { QrCodeGeneratorState, ScanUploadCompletion, ScanUploadFileOrigin, StorageAdapter, UploadedFile } from '@scanupload/qr-code-generator-core';
 
 export interface UseQrCodeCoreOptions {
     sessionUrl: string;
@@ -27,6 +27,12 @@ export interface UseQrCodeCoreOptions {
     onFileRemoved?: (file: UploadedFile) => void;
     /** Called when every file is cleared at once: a session reset, or the end of the session. */
     onFilesCleared?: (files: readonly UploadedFile[]) => void;
+    /**
+     * Called once when the session is finished: the user tapped Done on the phone,
+     * your server finished it through the API, or it ran out of time with files in
+     * it. No more files can arrive, so this is the moment to move on.
+     */
+    onComplete?: (completion: ScanUploadCompletion) => void;
 }
 
 export interface QrCodeController {
@@ -65,7 +71,8 @@ export function createQrCodeController(options: UseQrCodeCoreOptions): QrCodeCon
         const unsubscribes = [
             core.on('file-added', ({ file, origin }) => options.onFileAvailable?.(file, origin)),
             core.on('file-removed', ({ file }) => options.onFileRemoved?.(file)),
-            core.on('files-cleared', ({ files }) => options.onFilesCleared?.(files))
+            core.on('files-cleared', ({ files }) => options.onFilesCleared?.(files)),
+            core.on('session-completed', (completion) => options.onComplete?.(completion))
         ];
         set(core.getState());
         if (ownsCore) void core.start();

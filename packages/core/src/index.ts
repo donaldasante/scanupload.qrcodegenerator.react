@@ -5,6 +5,9 @@ export type { QrCodeGeneratorCoreOptions, QrCodeGeneratorCoreSetOptions } from '
 // Retry overlay text shared by every UI package
 export { getRetryMessage } from './retryMessages';
 
+// "Upload complete" text shared by every UI package
+export { COMPLETED_MESSAGE, UPLOAD_MORE_LABEL } from './completionMessages';
+
 // Types
 export type {
     SessionResponse,
@@ -12,6 +15,8 @@ export type {
     UploadedFile,
     QrCodeGeneratorState,
     ScanUploadRetryReason,
+    ScanUploadCompletedBy,
+    ScanUploadCompletion,
     ScanUploadFileOrigin,
     ScanUploadEventMap,
     ScanUploadEventName,
